@@ -1,2 +1,16 @@
-# one-in-300-million
-A 3D horror race inside the human body
+# One in 300 Million
+
+A 3D horror race inside the human body. You are one sperm cell in a swarm of 300 million, trying to reach the egg through seven layers while the immune system hunts you.
+
+**Play:** https://fletcher-eng.github.io/one-in-300-million/
+
+## Controls
+
+| Action | Phone | Laptop |
+| --- | --- | --- |
+| Steer | Drag anywhere | Arrow keys |
+| Sprint | Hold Sprint | Hold Space |
+| Look back | Hold Look back | Hold Q |
+| Break the egg | Tap fast | Hammer Space |
+
+Everything is in `index.html`. Open it in a browser and it runs. Built with Three.js.
