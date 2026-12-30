@@ -13,4 +13,6 @@ A 3D horror race inside the human body. You are one sperm cell in a swarm of 300
 | Look back | Hold Look back | Hold Q |
 | Break the egg | Tap fast | Hammer Space |
 
-Everything is in `index.html`. Open it in a browser and it runs. Built with Three.js.
+The game is `index.html`. The 3D cartoon life at the end is `life.js`, which loads while you swim. Built with Three.js.
+
+The `source` folder has the scripts that sculpt the models in Blender and animate them.
