@@ -9,4 +9,4 @@ for f in('rules.js','track.js','room.js','net.js','bots.js','race.js','ui.js'):
 css=open(H+'/ui.css').read() if os.path.exists(H+'/ui.css') else ''
 tail="\nif(typeof initUI==='function')initUI({Game,connect,offline,startRace});\n"
 wrap="/* Race others: online and bot races for One in 300 Million */\n(()=>{\nconst PVP_SERVER="+repr(url)+";\nconst css=document.createElement('style');css.textContent="+__import__('json').dumps(css)+";document.head.append(css);\nconst begin=()=>{const Game=window.Game;"+js+tail+"};\nif(window.Game)begin();else addEventListener('gameready',begin,{once:true})})();\n"
-open(D+'/pvp.js','w').write(wrap);shutil.copy(H+'/game.html',D+'/index.html');shutil.copy(H+'/life.js',D+'/life.js');shutil.copy(H+'/three.min.js',D+'/three.min.js');print('pvp.js',len(wrap)//1024,'KB')
+open(D+'/pvp.js','w').write(wrap);shutil.copy(H+'/game.html',D+'/index.html');shutil.copy(H+'/life.js',D+'/life.js');shutil.copy(H+'/sounds.js',D+'/sounds.js');shutil.copy(H+'/three.min.js',D+'/three.min.js');print('pvp.js',len(wrap)//1024,'KB')

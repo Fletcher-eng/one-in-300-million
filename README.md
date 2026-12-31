@@ -26,6 +26,6 @@ Rooms open with a 4 letter code. Names come from a list, there is no chat, and n
 
 ## Files
 
-The game is `index.html` and racing is `pvp.js`. The 3D cartoon life at the end is `life.js`, which loads while you swim. Built with Three.js.
+The game is `index.html` and racing is `pvp.js`. The sounds in `sounds.js` are free CC0 recordings, credited in `source/sounds/CREDITS.md`. The 3D cartoon life at the end is `life.js`, which loads while you swim. Built with Three.js.
 
 The `source` folder has the scripts that sculpt the models in Blender and animate them.
