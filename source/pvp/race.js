@@ -112,7 +112,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
   const c=myCell=cellFor(I);if(eggHunt){gnaw=Math.max(0,gnaw-.05*dt);gnawT+=dt;I.bite=gnawT;return}
   const now2=S.lunge;if(now2&&!held)lunge();held=now2;cool=Math.max(0,cool-dt);
   if(dig>0){dig-=dt;S.v=0;S.fade=Math.max(S.fade,clamp((HUNTER.burrow-dig)*3.2));if(dig<=0){surface();S.fade=1;cool=.4;say('back')}}
-  else{const kv=.17*O.steer*dt;S.tx-=S.kx*kv;S.ty+=S.ky*kv;
+  else{
    if(lungeT>0){lungeT-=dt;hs-=HUNTER.lunge*dt;S.v=62;let hit=null,bd=HUNTER.range;if(!bitten)for(const o of list)if(!o.you&&racing(o)){const d=Math.hypot(o.ds-hs,o.dx-S.x,o.dy-S.y);if(d<bd){bd=d;hit=o}}
     if(hit){bitten=hit.id;send({t:'bite',to:hit.id});lungeT=Math.min(lungeT,.12);S.shake=.6;thump(1);wet(1,500,.4);burst(34,...G.world(hit.ds,hit.dx,hit.dy),11,COL.RED,.14,0,0,6,1.1);say('landed','bite',hit.name)}}
    else{hs+=HUNTER.drift*dt;S.v=HUNTER.drift}

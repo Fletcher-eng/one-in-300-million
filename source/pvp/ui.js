@@ -151,7 +151,7 @@ function hud(h){if(!race)return;const hunt=h.state==='hunt',egg=!!h.egg,mine=h.p
  const show=!!h.item&&!hunt;if(toss.hidden===show)toss.hidden=!show;if(show){text(toss.firstChild,'Throw '+h.item);toss.className=h.item}
  const c=hunt?egg?h.gnaw||0:h.lunge||0:0;charge.firstChild.style.width=c*100+'%';hudBox.style.setProperty('--left',1-c);
  const T=$('tail'),warn=hunt||egg||h.state==='over'?'':h.behind<14?'Right behind you':h.tagged||mine.tagged?'They smell you':h.warn||'';T.style.color=warn&&warn!=='Hidden'?'#ff9d92':'';
- text(T,h.state==='over'?'':hunt?egg?'Tap to bite the leader':c>=1?'Bite a racer to swap places':'Catch your breath':egg?'':warn?warn:mine.s<95&&h.hp>.02?Game.S.fine?'Arrow keys to steer, Space to sprint, E to throw':'Drag to steer, hold Sprint':'')}
+ text(T,h.state==='over'?'':hunt?egg?'Tap to bite the leader':c>=1?'Bite a racer to swap places':'Catch your breath':egg?'':warn?warn:mine.s<95&&h.hp>.02?Game.S.fine?'Arrow keys to steer, Space to sprint, E to throw':'Push your thumb to steer, hold Sprint':'')}
 
 /* ---------- menu during a race: the race goes on behind it ---------- */
 function menu(){if(!race||result)return;text($('pvMenuP'),'The race does not stop while you are here.');confirm(false);go('pvMenu','pvKeep')}

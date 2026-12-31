@@ -8,7 +8,7 @@ A 3D horror race inside the human body. You are one sperm cell in a swarm of 300
 
 | Action | Phone | Laptop |
 | --- | --- | --- |
-| Steer | Drag anywhere | Arrow keys |
+| Steer | Push your thumb the way you want to go | Arrow keys |
 | Sprint | Hold Sprint | Hold Space |
 | Look back | Hold Look back | Hold Q |
 | Break the egg | Tap fast | Hammer Space |

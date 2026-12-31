@@ -641,7 +641,7 @@ function startRace({link,players,me,seed,at,level,ui}){
   const c=myCell=cellFor(I);if(eggHunt){gnaw=Math.max(0,gnaw-.05*dt);gnawT+=dt;I.bite=gnawT;return}
   const now2=S.lunge;if(now2&&!held)lunge();held=now2;cool=Math.max(0,cool-dt);
   if(dig>0){dig-=dt;S.v=0;S.fade=Math.max(S.fade,clamp((HUNTER.burrow-dig)*3.2));if(dig<=0){surface();S.fade=1;cool=.4;say('back')}}
-  else{const kv=.17*O.steer*dt;S.tx-=S.kx*kv;S.ty+=S.ky*kv;
+  else{
    if(lungeT>0){lungeT-=dt;hs-=HUNTER.lunge*dt;S.v=62;let hit=null,bd=HUNTER.range;if(!bitten)for(const o of list)if(!o.you&&racing(o)){const d=Math.hypot(o.ds-hs,o.dx-S.x,o.dy-S.y);if(d<bd){bd=d;hit=o}}
     if(hit){bitten=hit.id;send({t:'bite',to:hit.id});lungeT=Math.min(lungeT,.12);S.shake=.6;thump(1);wet(1,500,.4);burst(34,...G.world(hit.ds,hit.dx,hit.dy),11,COL.RED,.14,0,0,6,1.1);say('landed','bite',hit.name)}}
    else{hs+=HUNTER.drift*dt;S.v=HUNTER.drift}
@@ -952,7 +952,7 @@ function hud(h){if(!race)return;const hunt=h.state==='hunt',egg=!!h.egg,mine=h.p
  const show=!!h.item&&!hunt;if(toss.hidden===show)toss.hidden=!show;if(show){text(toss.firstChild,'Throw '+h.item);toss.className=h.item}
  const c=hunt?egg?h.gnaw||0:h.lunge||0:0;charge.firstChild.style.width=c*100+'%';hudBox.style.setProperty('--left',1-c);
  const T=$('tail'),warn=hunt||egg||h.state==='over'?'':h.behind<14?'Right behind you':h.tagged||mine.tagged?'They smell you':h.warn||'';T.style.color=warn&&warn!=='Hidden'?'#ff9d92':'';
- text(T,h.state==='over'?'':hunt?egg?'Tap to bite the leader':c>=1?'Bite a racer to swap places':'Catch your breath':egg?'':warn?warn:mine.s<95&&h.hp>.02?Game.S.fine?'Arrow keys to steer, Space to sprint, E to throw':'Drag to steer, hold Sprint':'')}
+ text(T,h.state==='over'?'':hunt?egg?'Tap to bite the leader':c>=1?'Bite a racer to swap places':'Catch your breath':egg?'':warn?warn:mine.s<95&&h.hp>.02?Game.S.fine?'Arrow keys to steer, Space to sprint, E to throw':'Push your thumb to steer, hold Sprint':'')}
 
 /* ---------- menu during a race: the race goes on behind it ---------- */
 function menu(){if(!race||result)return;text($('pvMenuP'),'The race does not stop while you are here.');confirm(false);go('pvMenu','pvKeep')}
