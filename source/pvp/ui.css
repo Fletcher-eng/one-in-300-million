@@ -1,0 +1,99 @@
+/* PvP screens. Colours, type and the tail marker come from the game's own styles */
+.pv{background:linear-gradient(8deg,#0b0203f2 25%,#0b0203b8 62%,#0b02034d);--dim:#ece6dcb8}
+.pv[hidden]{display:none!important}
+.pv p,.pv ol,.pv ul{text-wrap:pretty}
+.pv p b{font-weight:500;color:var(--you)}
+.pv p:empty{display:none}
+.pv ol,.pv ul{list-style:none;margin:0 0 12px;padding:0}
+.pg.pv nav button[aria-disabled=true]{color:var(--dim);cursor:default}
+#pvRules li{padding:5px 0;max-width:30em}
+#pvRules h1,#pvNote h1{font-size:clamp(52px,13vw,104px)}
+#pvSet{font-size:22px}
+
+/* rows of small choices */
+.pvrow{display:flex;flex-wrap:wrap;align-items:center;column-gap:26px;min-height:48px}
+.pvrow span{width:52px;color:var(--dim)}
+.pv .pvs{font-size:22px;min-height:48px;min-width:24px;color:var(--dim);text-decoration:underline transparent 1px;text-underline-offset:8px;transition:color .2s}
+.pv .pvs::before{content:none}
+.pv .pvs:hover,.pv .pvs:focus{color:var(--bone)}
+.pv .pvs[aria-pressed=true]{color:var(--you);text-decoration-color:var(--you)}
+.pv .pvs:focus-visible,#pvThrow:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+#pvName .pvrow span{width:84px}
+#pvRoom,#pvEnd{background:linear-gradient(8deg,#0b0203f2 40%,#0b0203c4)}
+#pvHear{position:absolute;opacity:0;pointer-events:none}
+#pvE{column-gap:22px}#pvE .pvs{font-size:20px}
+
+/* four letters */
+.pv .pvcode{position:relative;display:flex;gap:12px;width:auto;justify-content:flex-start;flex-wrap:nowrap;margin:6px 0 14px}
+.pvcode i{width:64px;height:78px;border-bottom:1px solid #ece6dc80;font:200 60px/78px Spectral,Georgia,serif;text-align:center}
+.pvcode input{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;padding:0;opacity:0;font-size:24px;cursor:text}
+.pvcode input:focus~.at{border-bottom:2px solid var(--you)}
+
+/* the room */
+#pvRoom h1{font-size:clamp(72px,21vw,132px);letter-spacing:.1em;margin:0 0 4px;line-height:1}
+#pvSay{margin:0}
+#pvP{margin-top:10px}#pvWhy{margin-top:8px}
+#pvLink{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+#pvP li{display:grid;grid-template-columns:20px minmax(150px,auto) 1fr;align-items:baseline;min-height:34px}
+#pvP i,#pvO i{width:9px;height:9px;border-radius:50%;background:currentColor;align-self:center;margin-top:-4px}
+#pvP b,#pvO b{font:300 22px/1.3 Spectral,Georgia,serif}
+#pvP span{color:var(--dim);padding-left:16px}
+#pvP .none b{color:var(--dim)}#pvP .none i{background:none;border:1px solid}
+.pva,.pvb{width:min(560px,100%)}
+
+/* results */
+#pvO li{display:grid;grid-template-columns:38px 20px auto 1fr;align-items:baseline;padding:4px 0}
+#pvO em{font-style:normal;color:var(--dim)}#pvO span{padding-left:14px}
+#pvO small{grid-column:3/5;font-size:15px;color:var(--dim)}
+#pvEnd h1{font-size:clamp(38px,10vw,84px);max-width:none}
+@media(max-height:680px){#pvEnd h1{margin-bottom:10px}#pvEnd p{margin-bottom:6px}#pvO li{padding:1px 0}#pvE .pvs,#pvE{min-height:44px}#pvEnd nav{margin-top:0}}
+
+/* in the race */
+#pvTrack,#pvLines,#pvCount,#pvCharge,#hud:not(.racing) #pvThrow{display:none}
+.racing #pvTrack,.racing #pvLines{display:block}
+.eggs #pvTrack,.racing #layers,.racing #card,.hunt #hp,.hunt #en,.hunt #look{display:none}
+#pvTrack{left:28px;top:80px;bottom:136px;width:1px;max-height:420px;background:#ece6dc59}
+#pvTrack em{position:absolute;left:-6px;top:-15px;width:13px;height:15px;border:1px solid var(--bone);border-radius:50%}
+#pvTrack i{position:absolute;left:-4px;width:9px;height:9px;margin-bottom:-4px;border-radius:50%;background:currentColor;box-shadow:0 0 0 1px #0b0203;transition:bottom .15s linear}
+#pvTrack .hunter{background:#0b0203;border:2px solid}
+#pvTrack .you{left:-6px;width:13px;height:13px;margin-bottom:-6px;z-index:1;box-shadow:0 0 0 1px #0b0203,0 0 0 2px var(--bone)}
+#pvLines{left:56px;right:64px;top:60px;max-width:20em}
+#pvLines p{margin:0 0 4px;line-height:1.3;text-shadow:0 0 3px #000,0 1px 8px #000,0 0 14px #000}
+#pvLines p:not(:last-child){opacity:.85}
+#pvCount.on{display:block;left:0;right:0;top:11vh;text-align:center}
+#pvCount b{display:block;font:200 clamp(64px,17vh,150px)/1 Spectral,Georgia,serif;font-variant-numeric:lining-nums}
+#pvCount p{margin:0}
+.hunt #pvCharge{display:block}
+#pvCharge b{background:var(--you)}
+.hunt #ring{stroke-dashoffset:var(--left)!important}
+#pvThrow{right:26px;bottom:130px;width:76px;height:76px;border-radius:50%;pointer-events:auto;touch-action:none;text-align:center;font:500 15px/1.15 Commissioner,sans-serif;text-shadow:inherit;background:#0b020366;border:1.5px solid var(--you)}
+#pvThrow:active{background:#a9d5f733}
+#pvThrow span{display:block;width:3.6em;margin:auto}
+#pvThrow.acid{border-color:#b9d44a}#pvThrow.mucus{border-color:#ead9a0}#pvThrow.scent{border-color:#ff9d92}
+#pvThrow small{display:none;font-size:13px;color:var(--bone);opacity:.8}
+@media(hover:hover) and (pointer:fine){#pvThrow{bottom:26px}#pvThrow small{display:block}#pvTrack{bottom:60px}}
+
+@media(hover:none){.racing #mid{width:min(300px,calc(100vw - 236px))}}
+
+/* phones on their side: two columns, Throw sits beside Sprint */
+@media(max-height:560px){
+.pg.pv{padding-top:12px;padding-bottom:12px}
+#pvRules h1,#pvNote h1,.pg.pv h1{font-size:46px;margin-bottom:6px}.pg.pv p{margin-bottom:4px}.pg.pv nav{margin-top:4px}
+#pvThrow{right:122px;bottom:26px}
+.racing #mid{width:min(300px,30vw)}
+#pvRules li{padding:1px 0}}
+@media(max-height:560px) and (hover:hover) and (pointer:fine){#pvThrow{right:26px}}
+@media(max-height:560px) and (min-width:560px){
+#pvHome nav,#pvMenu nav,#pvNote nav{grid-template-columns:repeat(2,290px)}
+#pvRoom:not([hidden]),#pvEnd:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 32px;align-content:safe end}
+#pvEnd:not([hidden]){grid-template-columns:1.35fr 1fr}
+#pvRoom::before,#pvEnd::before{content:none}
+#pvRoom h1{font-size:76px}
+#pvEnd h1{font-size:36px}
+#pvP{margin-top:0}#pvP li{min-height:25px}#pvP b,#pvO b{font-size:18px}#pvO li{padding:0}#pvO small{font-size:14px;line-height:1.3}
+.pvrow,.pg.pv .pvs,.pg.pv nav button{min-height:44px}
+.pg.pv nav button{font-size:24px}
+.pvrow{column-gap:20px}.pv .pvs{font-size:20px}#pvE .pvs{font-size:18px}
+#pvRoom nav{display:flex;gap:26px;margin:0}#pvRoom nav button::before{content:none}
+#pvRoom nav button:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+.eggs #pvLines{left:150px;top:26px}.eggs #pvLines p:not(:last-child){display:none}}

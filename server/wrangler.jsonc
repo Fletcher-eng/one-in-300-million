@@ -1,0 +1,14 @@
+{
+  // Room server for One in 300 Million. Works on the Workers Free plan.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "one-in-300-million-rooms",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  // web pages that may use this server, with commas between them. localhost works on any port
+  "vars": { "ALLOWED_ORIGINS": "https://fletcher-eng.github.io,http://localhost,http://127.0.0.1" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RaceRoom" }] },
+  // the free plan needs the SQLite kind. Nothing is written to it except the time of the next clean up
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RaceRoom"] }],
+  // no request logs, so no internet addresses are kept
+  "observability": { "enabled": false }
+}

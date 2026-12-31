@@ -1,0 +1,17 @@
+{
+  "name": "one-in-300-million-rooms",
+  "version": "1.0.0",
+  "description": "Room server for races in One in 300 Million",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4.100.0" },
+  "cloudflare": {
+    "bindings": {
+      "ALLOWED_ORIGINS": { "description": "Web pages that may use this server, with commas between them." }
+    }
+  }
+}
