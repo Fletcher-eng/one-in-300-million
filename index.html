@@ -3,7 +3,6 @@
 <title>One in 300 Million</title>
 <meta name="claude:search" content="A 3D survival horror race inside the human body. You steer one sperm cell in a huge swarm through seven dark layers, dodging acid, mucus strands and white blood cells while a giant immune cell hunts from behind. Dark wet tunnel visuals with heartbeat audio, similar in spirit to a baby sea turtle beach run. Winning plays a funny 3D cartoon timelapse of a whole life that changes with how you swam. Biology runner game for phone and laptop.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500&family=Spectral:wght@200;300&display=swap" rel="stylesheet">
 <style>
 :root{--bone:#ece6dc;--you:#a9d5f7;--blood:#e2574a;--pit:#0b0203;--in:max(22px,6vw)}
 *{box-sizing:border-box;min-width:0}
@@ -95,15 +94,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:0 0 12px;max
 @media(max-height:560px){.pg h1{font-size:54px;max-width:none}}
 </style>
 <main class="pg" id="menu"><h1>One in 300 Million</h1><p id="best"></p>
- <nav><button id="start">Begin</button><button id="pvpBtn" hidden>Race others</button><button data-go="how">How to survive</button><button data-go="set">Settings</button></nav></main>
+ <nav><button class="on" hidden></button><button id="start">Begin</button><button id="pvpBtn" hidden>Race others</button><button data-go="how">How to survive</button><button data-go="set">Settings</button><button id="mute"></button></nav></main>
 <section class="pg" id="how" hidden><h1>How to survive</h1>
  <dl><dt>Steer</dt><dd>Touch anywhere and push the way you want to go, or use the arrow keys.</dd><dt>Sprint</dt><dd>Hold Sprint or Space. Your neck glows with the energy you have left.</dd><dt>Look back</dt><dd>Hold Look back or Q to see what is following you.</dd><dt>Hide</dt><dd>Stay inside the swarm and the hunters take someone else.</dd><dt>Heal</dt><dd>Swim through the gold. If your body turns red, you are close to dying.</dd></dl>
  <nav><button data-go="">Back</button></nav></section>
 <section class="pg" id="set" hidden><h1>Settings</h1>
- <label>Volume<input type="range" id="vol" min="0" max="100"></label><label>Steering speed<input type="range" id="steer" min="50" max="200"></label><label>Camera shake<input type="checkbox" id="shk"></label>
+ <label>Volume<input type="range" id="vol" min="0" max="100"></label><label>Sound<input type="checkbox" id="snd"></label><label>Steering speed<input type="range" id="steer" min="50" max="200"></label><label>Camera shake<input type="checkbox" id="shk"></label>
  <nav><button data-go="">Back</button></nav></section>
 <section class="pg" id="paused" hidden><h1>Paused</h1><nav><button id="resume">Resume</button><button data-go="set">Settings</button><button class="re">Restart</button><button class="quit">Main menu</button></nav></section>
-<section class="pg" id="end" hidden><h1 id="et"></h1><p id="ew"></p><div id="path" aria-hidden="true"></div><p id="ef"></p><nav><button class="re">Try again</button><button class="quit">Main menu</button></nav></section>
+<section class="pg" id="end" hidden><h1 id="et"></h1><p id="ew"></p><div id="path" aria-hidden="true"></div><p id="ef"></p><nav><button class="on" hidden></button><button class="re">Start again</button><button class="quit">Main menu</button></nav></section>
 <script>/**
  * @license
  * Copyright 2010-2021 Three.js Authors
@@ -114,7 +113,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:0 0 12px;max
 <script>
 {
 const $=i=>document.getElementById(i),rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t,ss=(a,b,v)=>{v=clamp((v-a)/(b-a));return v*v*(3-2*v)};
-const O={vol:80,steer:100,shk:!matchMedia('(prefers-reduced-motion:reduce)').matches};try{Object.assign(O,JSON.parse(localStorage.getItem('one300set')))}catch(e){}
+const O={vol:80,snd:true,steer:100,shk:!matchMedia('(prefers-reduced-motion:reduce)').matches};try{Object.assign(O,JSON.parse(localStorage.getItem('one300set')))}catch(e){}
 let calm=!O.shk;
 
 /* ---------- the seven layers: length, radius, lash length, colours, light ---------- */
@@ -283,8 +282,8 @@ const glowM=(c,o)=>add(new THREE.PlaneBufferGeometry(17,18),new THREE.ShaderMate
 const warm=glowM('#ffb347',.95),cold=glowM('#3a5a8c',.28);
 
 /* ---------- sound: free recordings (CC0), packed in sounds.js, see CREDITS.md ---------- */
-let AC,au,live=0;const SB={},vol=()=>O.vol/100;
-{const e=document.createElement('script');e.src='sounds.js';document.head.append(e)}
+let AC,au,live=0;const SB={},vol=()=>O.snd?O.vol/100:0;
+for(const f of['fonts.js','sounds.js']){const e=document.createElement('script');e.src=f;document.head.append(e)}
 const unpack=()=>{if(!AC||!window.SNDS)return;const{data,len,n}=SNDS;SNDS=null;SB.n=n;for(const k in data)AC.decodeAudioData(Uint8Array.from(atob(data[k]),c=>c.charCodeAt(0)).buffer,q=>{SB[k]=q;if(!len[k])return;
  /* a bed that loops without a seam */
  const s=AC.createBufferSource();s.buffer=q;s.loop=true;s.loopStart=.1;s.loopEnd=.1+len[k];s.connect(au.bed[k]);s.start(0,.1)},()=>{})};
@@ -333,13 +332,22 @@ const showBest=()=>$('best').textContent=best===1?'You have reached the egg firs
 let page='menu',root='menu';const show=id=>{page=id;for(const e of document.querySelectorAll('.pg'))e.hidden=e.id!==id;const b=id&&$(id).querySelector('button,input');b&&b.focus({preventScroll:true})};
 const open=id=>{root=id;show(id);$('hud').hidden=!!id};
 function die(c){if(st!=='play'&&st!=='egg')return;if(PV)return PV.died(c);cause=c;st='dying';endT=0;$('drill').hidden=true;scream(.3);shake=calm?0:1}
-function finish(){if(after){const f=after,q='You lived '+life.span+' years. '+life.sum;after=null;quit();return f(q)}const w=cause==='win',f=FACT[cause],rk=w?1:alive;st='over';if(!best||rk<best){best=Math.round(rk);try{localStorage.setItem('one300',best)}catch(e){}}
- $('et').textContent=w&&lt?'You lived '+life.span+' years':f[0];$('ew').textContent=w?life.sum:'You fell in '+Z[zi(s)].n+'. '+fmt(rk)+' others were still swimming.';$('ef').textContent=w&&lt?'How you swam shaped who you became. No two swims lead to the same life.':f[1];$('path').innerHTML=Z.map(z=>'<i><b style="width:'+(w?100:clamp((s-z.s)/z.len)*100)+'%"></b></i>').join('');$('black').style.opacity=.55;$('gold').style.opacity=0;$('life').className='done';if(w&&lt&&!clip)setClip(life.ev.length-1);if(w&&lt)lt=99;$('black').style.opacity=w&&lt?0:.55;showBest();open('end')}
-function begin(){setTimeout(fetchLife,2500);audio();reset();st='play';AC&&AC.resume();open('');$('drill').hidden=true;$('look').hidden=false;go.textContent='Sprint';$('gold').style.opacity=0;fade=1}
+function finish(){if(after){const f=after,q='You lived '+life.span+' years. '+life.sum;after=null;quit();return f(q)}const w=cause==='win',f=FACT[cause],rk=w?1:alive;st='over';let news='';
+ if(w){help=Math.max(0,help-2);far=0;if(!skip&&(!fastest||RS.t<fastest)){news=(fastest?'Your fastest swim yet: ':'Swim time: ')+Math.round(RS.t)+' seconds. ';fastest=RS.t}if(life&&!lives.includes(life.job))lives.push(life.job);news+=lives.length+' of '+Object.keys(JOB).length+' lives lived.'}
+ else{help=Math.min(3,help+1);far=Math.max(far,Math.min(5,zi(s)));if(help>1)news=' The hunters will be a little gentler next time.'}
+ keep();onBtns();if(!skip&&(!best||rk<best)){best=Math.round(rk);try{localStorage.setItem('one300',best)}catch(e){}}
+ $('et').textContent=w&&lt?'You lived '+life.span+' years':f[0];$('ew').textContent=w?life.sum:'You fell in '+Z[zi(s)].n+'. '+fmt(rk)+' others were still swimming.';$('ef').textContent=w&&lt?news+' How you swam shaped who you became.':f[1]+news;$('path').innerHTML=Z.map(z=>'<i><b style="width:'+(w?100:clamp((s-z.s)/z.len)*100)+'%"></b></i>').join('');$('black').style.opacity=.55;$('gold').style.opacity=0;$('life').className='done';if(w&&lt&&!clip)setClip(life.ev.length-1);if(w&&lt)lt=99;$('black').style.opacity=w&&lt?0:.55;showBest();open('end')}
+/* swim on: start again at the layer you reached. A swim that starts part way never counts as a record */
+let far=0,help=0,skip=false,fastest=0,lives=[];const keep=()=>{try{localStorage.setItem('one300mem',JSON.stringify({far,help,fastest,lives}))}catch(e){}};
+try{const m=JSON.parse(localStorage.getItem('one300mem'));if(m){far=clamp(m.far|0,0,5);help=clamp(m.help|0,0,3);fastest=+m.fastest||0;lives=Array.isArray(m.lives)?m.lives.slice(0,99):[]}else help=best?0:1}catch(e){help=1}
+const onBtns=()=>{for(const b of document.querySelectorAll('.on')){b.hidden=!far;b.textContent='Swim on from '+Z[far].n}};
+/* a run of bad luck makes the hunters a little gentler, a win makes them meaner again */
+const aid=()=>PV?0:help;
+function begin(from=0){audio();reset(from?Z[from].s+4:0);skip=from>0;if(from)inv=2.5;st='play';AC&&AC.resume();open('');$('drill').hidden=true;$('look').hidden=false;go.textContent='Sprint';$('gold').style.opacity=0;fade=1}
 function quit(){if(PV){const p=PV;PV=null;EX=-2.3;p.closed&&p.closed()}reset(Z[2].s+45);st='menu';$('black').style.opacity=$('gold').style.opacity=0;AC&&AC.resume();open('menu')}
 function pause(on){if(PV)return PV.menu();if(on&&(st==='play'||st==='egg')){pause.was=st;st='paused';AC&&AC.suspend();open('paused')}else if(!on&&st==='paused'){st=pause.was;AC&&AC.resume();open('')}}
 const c0=()=>zi(s)===1?[.7,.66,.5]:GOO;
-function hurt(d,c,k){if(inv>0)return;hp-=d;inv=.9;slow=k;RS.hit++;{const c=world(s,x,y);burst(26,c[0],c[1],c[2],11,c0(c),.09,0,0,-8)}flash=1;shake=calm?0:.7;wet(.8,900,.35);if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}if(hp<=0)die(c)}
+function hurt(d,c,k){if(inv>0)return;d*=1-aid()*.13;hp-=d;inv=.9;slow=k;RS.hit++;{const c=world(s,x,y);burst(26,c[0],c[1],c[2],11,c0(c),.09,0,0,-8)}flash=1;shake=calm?0:.7;wet(.8,900,.35);if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}if(hp<=0)die(c)}
 
 /* ---------- controls ---------- */
 const K={};let sprint=false,lookB=false,drag=null;
@@ -356,8 +364,10 @@ cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.i)return;cons
 for(const n of['pointerup','pointercancel'])cv.addEventListener(n,e=>{if(drag&&e.pointerId===drag.i){drag=null;jx=jy=0;stick()}});
 const hold=(id,f)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('held');f(true)});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>{b.classList.remove('held');f(false)});b.addEventListener('contextmenu',e=>e.preventDefault())};
 hold('go',d=>{sprint=d;if(d)tapEgg()});hold('look',d=>lookB=d);
-for(const b of document.querySelectorAll('#start,.re'))b.onclick=begin;for(const b of document.querySelectorAll('.quit'))b.onclick=quit;for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>show(b.dataset.go||root);
-for(const k in O){const e=$(k),c=e.type==='checkbox';c?e.checked=O[k]:e.value=O[k];e.oninput=()=>{O[k]=c?e.checked:+e.value;calm=!O.shk;if(au)au.m.gain.value=vol();try{localStorage.setItem('one300set',JSON.stringify(O))}catch(x){}}}
+for(const b of document.querySelectorAll('#start,.re'))b.onclick=()=>begin();for(const b of document.querySelectorAll('.on'))b.onclick=()=>begin(far);onBtns();for(const b of document.querySelectorAll('.quit'))b.onclick=quit;for(const b of document.querySelectorAll('[data-go]'))b.onclick=()=>show(b.dataset.go||root);
+const muted=()=>$('mute').textContent=O.snd?'Sound is on':'Sound is off';muted();$('mute').onclick=()=>$('snd').click();
+addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat&&!(e.target.tagName==='INPUT'&&e.target.type==='text'))$('snd').click()});
+for(const k in O){const e=$(k),c=e.type==='checkbox';c?e.checked=O[k]:e.value=O[k];e.oninput=()=>{O[k]=c?e.checked:+e.value;calm=!O.shk;if(au)au.m.gain.value=vol();muted();try{localStorage.setItem('one300set',JSON.stringify(O))}catch(x){}}}
 $('pause').onclick=()=>pause(true);$('resume').onclick=()=>pause(false);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 $('layers').innerHTML=Z.map(()=>'<i><b></b></i>').join('');const LB=[...$('layers').querySelectorAll('b')];let fine=matchMedia('(hover:hover) and (pointer:fine)').matches,fade=0;const keys=q=>{fine=q;document.body.classList.toggle('kb',q)};keys(fine);addEventListener('keydown',()=>keys(true));addEventListener('pointerdown',e=>{if(e.pointerType==='touch')keys(false)},true);addEventListener('gesturestart',e=>e.preventDefault());
@@ -369,6 +379,7 @@ function step(dt){
  if(st==='menu'){v=9;s+=v*dt;if(s>Z[3].s-90)reset(Z[2].s+45);tx=Math.sin(t*.5)*3;ty=Math.cos(t*.37)*2-1}
  const hunt=st==='hunt',drive=playing||hunt;
  if(drive){
+  if(s>Z[2].s+150)fetchLife();
   /* the wheel turns, the water grips, momentum does the rest */
   let a=clamp((K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0)+jx,-1,1),c=clamp((K.ArrowUp||K.KeyW?1:0)-(K.ArrowDown||K.KeyS?1:0)-jy,-1,1);const l=Math.hypot(a,c),q=l?Math.pow(Math.min(1,l),1.4)/l*(look>.5&&!hunt?0:1):0;a*=q*(hunt?-1:1);c*=q;
   const m=20*(.8+.002*O.steer)*(.72+.28*clamp(v/34,.4,1.5))*(slow>0?.7:1),k=Math.min(1,dt*20),g=Math.min(1,dt*(l?10:12));if(Math.abs(a)>.7&&Math.sign(a)!==lean){lean=Math.sign(a);sfx('swish',.3,.8)}wx+=(a-wx)*k;wy+=(c-wy)*k;ux+=(wx*m-ux)*g;uy+=(wy*m*.88-uy)*g;tx+=ux*dt;ty+=uy*dt;
@@ -396,7 +407,7 @@ function step(dt){
   if(s>=STOP){s=STOP;st='egg';$('drill').hidden=false;$('look').hidden=true;go.textContent='Tap';rip=0;luv=34;swv=calm?0:16;shake=calm?0:.9;wet(1,500,.5);thump(.9);{const c=world(STOP+1.4,0,0);burst(60,c[0],c[1],c[2],15,SHARD,.11,0,2,10,1.3)}cardT=.01}
   alive=Math.min(alive,Math.exp(mix(Math.log(Z[z].left),Math.log(Z[Math.min(6,z+1)].left),zp))*(1+.004*Math.sin(t*9)));
  }
- if(st==='egg'){v=mix(v,2,dt*4);drill=Math.max(0,drill-(.06+.1*drill)*dt);rival=PV?PV.rival():rival+dt*(.08+.03*Math.sin(t*1.7));tx=mix(tx,EX,dt*4);ty=mix(ty,0,dt*4);gap=Math.max(9,gap-1.6*dt);alive=Math.max(140,alive-dt*4);[drill,rival].forEach((k,i)=>{k=Math.floor(clamp(k)*100)+'%';$('d'+(i+1)).style.width=$('n'+(i+1)).textContent=k});$('lead').textContent=drill>.8?'It is giving way. Do not stop.':drill>rival?'You are ahead':'The rival is ahead';if(rival>=1&&!PV)die('egg')}
+ if(st==='egg'){v=mix(v,2,dt*4);drill=Math.max(0,drill-(.06+(.1-.015*aid())*drill)*dt);rival=PV?PV.rival():rival+dt*(.08+.03*Math.sin(t*1.7))*(1-aid()*.1);tx=mix(tx,EX,dt*4);ty=mix(ty,0,dt*4);gap=Math.max(9,gap-1.6*dt);alive=Math.max(140,alive-dt*4);[drill,rival].forEach((k,i)=>{k=Math.floor(clamp(k)*100)+'%';$('d'+(i+1)).style.width=$('n'+(i+1)).textContent=k});$('lead').textContent=drill>.8?'It is giving way. Do not stop.':drill>rival?'You are ahead':'The rival is ahead';if(rival>=1&&!PV)die('egg')}
  if(st==='dying'){endT+=dt;if(cause==='win'){v=20;const e=endT;s=STOP+1.1+ss(.45,.7,e)*1.3+ss(1.15,1.45,e)*1.9+ss(1.9,3.9,e)*(EGG-STOP-5.4);tx=mix(EX,0,ss(2.6,3.8,e));ty=0;
    if(e>[.45,1.15,1.9][hv]){hv++;thump(1);sfx('break',1,.8+hv*.12);wet(.7,400,.6);sd=-sd;swv+=calm?0:sd*17;shake=calm?0:.5+hv*.25;zoom=1;burst(60+hv*30,...world(STOP+1.6,EX,0),14+hv*5,SHARD,.13,0,2,12,1.5)}
    $('gold').style.opacity=ss(3.7,4.2,e);if(e>4.3){if(PV)PV.won();else lifeStart()}}
@@ -410,7 +421,7 @@ function step(dt){
  /* hunters */
  for(const o of H.cell){const a=o.s-s;if(a<-30||a>85)continue;let gx=o.pl?o.x:x,gy=o.pl?o.y:y;const cover=hidden||st==='menu';
   if(!o.pl&&(cover||a<-2)){let bd=99;for(let i=0;i<sw.length;i+=3){const q=sw[i];if(q.on&&!q.d&&Math.abs(q.s-o.s)<9){const d=Math.hypot(q.x-o.x,q.y-o.y);if(d<bd){bd=d;gx=q.x;gy=q.y}}}}
-  const L=Math.hypot(gx-o.x,gy-o.y)||1,sp=o.pl?0:(a<62?9:2)*(cover?.8:1)*(PV?PV.anger():1);o.x+=(gx-o.x)/L*Math.min(sp*dt,L);o.y+=(gy-o.y)/L*Math.min(sp*dt,L);o.s-=o.go*dt*(a>-3?1:0);
+  const L=Math.hypot(gx-o.x,gy-o.y)||1,sp=o.pl?0:(a<62?PV?8.2:9-aid():2)*(cover?.8:1)*(PV?PV.anger():1);o.x+=(gx-o.x)/L*Math.min(sp*dt,L);o.y+=(gy-o.y)/L*Math.min(sp*dt,L);o.s-=o.go*dt*(a>-3?1:0);
   if(o.w&&a<120){if(o.w===1){const l=Math.hypot(o.x,o.y)||1,c=world(o.s,o.x/l*Rj(o.s),o.y/l*Rj(o.s));burst(34,...c,12,RED,.2,0,0,0,1.4);wet(.3,350,.5)}o.w=Math.max(0,o.w-dt*1.1)}
   const lm=Math.max(1,Rj(o.s)-o.r*.7+(o.w||0)*o.r*2.3),l=Math.hypot(o.x,o.y)||1;if(l>lm||o.w){o.x*=lm/l;o.y*=lm/l}
   o.m=mix(o.m,a<34&&a>-4?1:.15,dt*4);
@@ -643,12 +654,12 @@ function draw(dt){
  hudT-=dt;if(hudT<=0&&!$('hud').hidden){hudT=.08;if(PV)PV.hud();else $('alive').textContent=fmt(alive)+' alive';for(const[i,q]of[['hp',hp],['en',en]]){$(i).firstChild.style.width=clamp(q)*100+'%';$(i).style.opacity=q<.98&&st!=='egg'?1:0}$('ring').style.strokeDashoffset=1-en;
   if(PV)return;const hunted=H.cell.some(o=>o.s-s>-2&&o.s-s<42),T=$('tail');T.textContent=st==='egg'?(fine?'Hammer Space':'Use both thumbs'):gap<14?Math.max(0,gap*8|0)+' µm behind you':s<95?(fine?'Arrow keys to steer, Space to sprint, Q to look back':'Push your thumb to steer, hold Sprint to flee'):hunted?(hidden?'Hidden':'Exposed'):'';T.style.color=gap<14&&st!=='egg'||hunted&&!hidden&&s>95?'#ff9d92':'';LB.forEach((b,i)=>b.style.width=clamp((s-Z[i].s)/Z[i].len)*100+'%')}
 }
-let hudT=0,last=0,AR=innerWidth*innerHeight,PX=Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt(3.4e6/AR))),MINPX=Math.min(PX,1.25,Math.max(.8,Math.sqrt(1.3e6/AR))),pr=PX,fN=0,fT=0,was=0,old=PX,locked=false;
+let hudT=0,last=0,AR=innerWidth*innerHeight,PX=Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt(3.4e6/AR))),MINPX=Math.min(PX,1.25,Math.max(.8,Math.sqrt(1.3e6/AR))),pr=PX,fN=0,fT=0,was=0,old=PX,locked=false,tries=0;const LOW=Math.min(PX,.62);
 const Sz=new THREE.Vector2,size=()=>{R3.setPixelRatio(pr);R3.setSize(innerWidth,innerHeight,false);R3.getDrawingBufferSize(Sz);RT.setSize(Sz.x,Sz.y);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
 reset(Z[2].s+45);show('menu');
 const loop=n=>{requestAnimationFrame(loop);const raw=(n-last)/1000||0;last=n;const dt=Math.min(.045,raw);if(st==='paused')return;step(dt);draw(dt);
  /* sharpness: drop it only when that really buys speed. A phone in low power mode shows 30 frames whatever we draw, so there we go back to sharp */
- if(raw>0&&raw<.3&&++fN>0){fT+=raw;if(fN>=45){const f=fT/fN;fT=fN=0;if(was&&f>was*.9&&f<.038){pr=old;locked=true;was=0;fN=-8;size()}else if(f>(locked?.040:.0195)&&pr>MINPX){was=f;old=pr;pr=Math.max(MINPX,pr*.82);fN=-8;size()}else was=0}}};
+ if(raw>0&&raw<.3&&++fN>0){fT+=raw;if(fN>=45){const f=fT/fN;fT=fN=0;const lo=f>.036||pr<MINPX?LOW:MINPX;if(was&&f>was*.93){pr=old;locked=true;tries++;was=0;fN=-8;size()}else if(f>(locked?.040:.0195)&&pr>lo+.01&&tries<3){was=f;old=pr;pr=Math.max(lo,pr*.8);fN=-8;size()}else was=0}}};
 /* everything the PvP module may touch */
 const reg={st:[()=>st,q=>st=q],s:[()=>s,q=>s=q],x:[()=>x,q=>x=q],y:[()=>y,q=>y=q],tx:[()=>tx,q=>tx=q],ty:[()=>ty,q=>ty=q],v:[()=>v,q=>v=q],hp:[()=>hp,q=>hp=q],en:[()=>en,q=>en=q],gapNow:[()=>gap],inv:[()=>inv,q=>inv=q],slow:[()=>slow,q=>slow=q],shake:[()=>shake,q=>shake=calm?0:q],flash:[()=>flash,q=>flash=q],drill:[()=>drill,q=>drill=q],hidden:[()=>hidden,q=>hidden=q],crowd:[()=>crowd],H:[()=>H],sw:[()=>sw],side:[()=>side],EX:[()=>EX,q=>EX=q],calm:[()=>calm],fine:[()=>fine],fade:[()=>fade,q=>fade=q],time:[()=>U.T.value],lunge:[()=>!!(sprint||K.Space||K.ShiftLeft)],kx:[()=>(K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0)],ky:[()=>(K.ArrowUp||K.KeyW?1:0)-(K.ArrowDown||K.KeyS?1:0)],cause:[()=>cause,q=>cause=q],rollT:[()=>rollT,q=>rollT=q],spinT:[()=>spinT,q=>spinT=q],endT:[()=>endT,q=>endT=q]},GS={};
 for(const k in reg)Object.defineProperty(GS,k,{get:reg[k][0],set:reg[k][1]||(()=>{})});
@@ -656,7 +667,7 @@ window.Game={S:GS,THREE,scene,cam,U,Z,EGG,ER,STOP,FORK,cx,cy,Rj,world,mat,add,bl
  swimmer(i,o){const n=NS+2+i;if(!o)return swim.setMatrixAt(n,HID);put(swim,n,cx(o.s)+o.x,cy(o.s)+o.y,-o.s,o.size||.92,o.rx||0,o.ry||0,o.rz||0);sA.setXYZ(n,i*2.1,o.dead||-3,o.boost||0);sC.setXYZ(n,...o.color);sC.needsUpdate=true},
  mine(c){sC.setXYZ(NS,...(c||[.86,.93,1]));sC.needsUpdate=true},
  /* start a race: mode is the object the game calls back into */
- enter(mode,state='ready'){PV=mode;setTimeout(fetchLife,2500);audio();reset(0);v=0;st=state;AC&&AC.resume();open('');$('drill').hidden=true;$('look').hidden=false;go.textContent='Sprint';$('gold').style.opacity=$('black').style.opacity=0;fade=1},
+ enter(mode,state='ready'){PV=mode;audio();reset(0);v=0;st=state;AC&&AC.resume();open('');$('drill').hidden=true;$('look').hidden=false;go.textContent='Sprint';$('gold').style.opacity=$('black').style.opacity=0;fade=1},
  life(f){reset(EGG);Object.assign(RS,won);cause='win';after=f;open('');lifeStart()},lifeOff(){if(after){after=null;quit()}},
  winNow(){won={...RS};drill=1;cause='win';st='dying';endT=0;$('hud').hidden=true;chime();sfx('break');thump(1);burst(170,...world(STOP+1.4,EX,0),24,SHARD,.17,0,3,14,1.8)},
  label(q){go.textContent=q}};

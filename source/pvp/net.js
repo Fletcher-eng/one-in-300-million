@@ -59,7 +59,7 @@ export function connect({code='',create=false,name,server,socket=globalThis.WebS
 
 /* A race against bots with no network. Messages arrive at once and in order: a send made while others are being delivered waits its turn.
    The clock and the referee stop while the page is hidden. Tests may pass clock (ms) and call link.tick() themselves with timer:false. */
-export function offline({name,bots=3,level='normal',clock=ntClock,timer=true}){
+export function offline({name,bots=3,level='normal',seed,ghost,clock=ntClock,timer=true}){
  const ev=ntEvents(),out=[];let busy=false,ended=false,skip=0,since=ntHidden()?clock():0,beat=0;
  const now=()=>Math.round((since||clock())-skip);
  const room=new Room({now,send:(id,m)=>out.push(m),random:Math.random});
@@ -69,7 +69,7 @@ export function offline({name,bots=3,level='normal',clock=ntClock,timer=true}){
   send(m){if(ended)return;room.message('p1',m);drain()},tick(){if(ended||since)return;room.tick();drain()},
   close(){if(ended)return;ended=true;clearInterval(beat);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',hide);room.leave('p1')}};
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',hide);
- out.push({t:'open'});room.join('p1',{t:'hi',v:VERSION,name});room.message('p1',{t:'bots',n:bots,level});
+ out.push({t:'open'});room.join('p1',{t:'hi',v:VERSION,name});room.fixed=seed;room.message('p1',{t:'bots',n:bots,level});if(ghost)room.ps.get('b1').name=ghost.name;
  /* the first messages wait a moment so the caller can add its listeners */
  setTimeout(drain);if(timer)beat=setInterval(link.tick,1000/5);
  return link}

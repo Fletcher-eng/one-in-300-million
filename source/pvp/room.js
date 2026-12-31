@@ -87,7 +87,7 @@ export class Room{
    bots.push(this.add('b'+i,name,level))}
   this.tell()}
  lobby(){for(const p of[...this.ps.values()])if(!p.human&&!p.id.startsWith('b'))this.ps.delete(p.id);for(const p of this.ps.values()){const ready=p.ready;this.fresh(p);p.ready=ready||p.id===this.host}this.phase='lobby';this.act=this.now();this.tell()}
- start(now){const seed=Math.floor(this.random()*2147483647);this.track=makeTrack(seed);this.at=now+RACE.countdown*1000;this.phase='race';this.taken.clear();this.air=[];this.clouds=[];
+ start(now){const seed=this.fixed===undefined?Math.floor(this.random()*2147483647):this.fixed;this.track=makeTrack(seed);this.at=now+RACE.countdown*1000;this.phase='race';this.taken.clear();this.air=[];this.clouds=[];
   for(const p of this.ps.values()){this.fresh(p);p.seen=this.at;p.limT=this.at}
   for(const p of this.humans())this.send(p.id,{t:'go',seed,at:this.at,players:this.list()})}
 

@@ -1,5 +1,6 @@
 /* Everything that happens inside the 3D race against other players. The game (game.html) does the tunnel, the swarm and my own swimming;
    this file adds the rivals, capsules, thrown items, hunter mode and the shared egg fight. All positions: s along the tunnel, x and y from its middle. */
+import {ghostAt} from './ghost.js';
 import {SPEED,ITEMS,HUNTER,EGGFIGHT,RACE,COLORS,CSSCOLORS,nameOf,followAt,pace} from './rules.js';
 import {makeTrack,START,STOP,EGG,FORK,layer,reach} from './track.js';
 import {Bots} from './bots.js';
@@ -48,7 +49,8 @@ function rcBuild(G){
  return{spark,ring,caps,goo,cloud,rope,lens,eye,all}}
 
 /* ---------- one race ---------- */
-export function startRace({link,players,me,seed,at,level,ui}){
+export function startRace({link,players,me,seed,at,level,ui,ghost}){
+ const tape=[];let tapeEnd=null,eggT=0,ps0=[];
  if(rcLive)rcLive.clean();
  const G=window.Game,{S,THREE,scene,cam,U,Z,cx,cy,Rj,put,burst,COL,thump,wet,scream,chime,clamp,mix,ss,rnd,$,O}=G,K=rcKit||(rcKit=rcBuild(G));
  ui=ui||{};me=me&&me.id||me;const T=makeTrack(seed),MU=ITEMS.mucus,AC=ITEMS.acid,SC=ITEMS.scent,PINK=[.95,.36,.92],SICK=[.62,.78,.12],EYE=[1,.10,.05];
@@ -83,7 +85,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
  const reachOut=(c,k)=>{if(c.arm)c.arm.forEach((m,i)=>{const a=i*1.571+.8,q=Math.min(1,k);m.h=m.t=null;m.cd=1;m.x=mix(m.x,Math.cos(a)*.42,q);m.y=mix(m.y,Math.sin(a)*.42,q);m.z=mix(m.z,-.9,q);m.L=mix(m.L,c.r+4.2,q)})};
 
  /* ---------- items ---------- */
- function target(){const e=eff(I);let f=null,b=null,fs=1e9,bs=-1e9;for(const o of list){if(o.you||!racing(o))continue;const q=score(o);if(q>=score(I)){if(q<fs){fs=q;f=o}}else if(q>bs){bs=q;b=o}}return f?{o:f,ahead:true}:b?{o:b,ahead:false}:null}
+ function target(){const e=eff(I);let f=null,b=null,fs=1e9,bs=-1e9;for(const o of list){if(o.you||!racing(o)||ghost&&o.id==='b1')continue;const q=score(o);if(q>=score(I)){if(q<fs){fs=q;f=o}}else if(q>bs){bs=q;b=o}}return f?{o:f,ahead:true}:b?{o:b,ahead:false}:null}
  function throwItem(){if(!live||!item||over||!(mode==='play'||mode==='egg')||deadT>=0||now-lastThrow<700)return false;const q=target();if(!q)return false;lastThrow=now;const o=q.o;let s=eff(o),x=o.x,y=o.y;
   if(item==='mucus')s+=o.v*MU.flight;else if(item==='acid'){if(q.ahead)s+=AC.ahead;else{s=S.s-9;x=S.x;y=S.y}}
   s=Math.max(2,Math.min(STOP-.5,s));if(atEgg(o)&&!(item==='acid'&&!q.ahead)){x=EGGFIGHT.slots[o.slot];y=0}if(item==='acid'&&Math.abs(s-FORK)<8)s=FORK-9;send({t:'throw',to:o.id,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2)});return true}
@@ -98,7 +100,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
 
  /* ---------- death, hunting and coming back ---------- */
  function died(why){if(deadT>=0||over||!(mode==='play'||mode==='egg'))return;let by=null;if(why==='bite')by=bitten;else if(why==='acid'&&now<burnEnd)by=burnBy;else if(now<gooEnd&&why!=='fork')by=gooBy;else if(why==='cell'&&now<tagEnd)by=tagBy;if(by===me)by=null;
-  dead={why,by};deadT=0;item=pend=null;tagEnd=0;I.state='hunt';I.drill=0;send({t:'dead',why,by});scream(.3);S.shake=1;S.flash=1;S.hp=.01;const c=G.world(S.s,S.x,S.y);burst(44,...c,13,COL.RED,.15,0,0,-4,1.3);burst(26,...c,9,COL.DUST,.12,0,0,-4,1.2)}
+  if(!tapeEnd&&!eggT)tapeEnd={end:why,done:t};dead={why,by};deadT=0;item=pend=null;tagEnd=0;I.state='hunt';I.drill=0;send({t:'dead',why,by});scream(.3);S.shake=1;S.flash=1;S.hp=.01;const c=G.world(S.s,S.x,S.y);burst(44,...c,13,COL.RED,.15,0,0,-4,1.3);burst(26,...c,9,COL.DUST,.12,0,0,-4,1.2)}
  function toHunt(){deadT=-1;mode='hunt';S.st='hunt';S.cause='';S.hp=1;S.en=1;S.flash=0;gooT=0;eyeT=9;safeT=0;eggHunt=false;gnaw=0;cool=.8;lungeT=0;held=true;$('drill').hidden=$('look').hidden=true;G.label('Lunge');I.state='hunt';myCell=cellFor(I);surface();S.fade=1;say('hunter',dead&&dead.why,dead&&P[dead.by]?P[dead.by].name:'')}
  /* pop out of the wall ahead of the leader */
  function surface(){const o=front(),lead=o?eff(o):S.s;hs=clamp(lead+HUNTER.ahead,20,STOP-14);S.s=hs;const a=rnd(6.283),r=Rj(hs)*.8;S.x=Math.cos(a)*r;S.y=Math.sin(a)*r;S.tx=S.ty=0;dig=0;dug=false;lonely=0;flock(-72,-4);burst(40,...G.world(hs,S.x,S.y),12,COL.RED,.2,0,0,0,1.4);wet(.9,350,.5)}
@@ -144,12 +146,17 @@ export function startRace({link,players,me,seed,at,level,ui}){
 
  /* ---------- bots: the host's page runs them ---------- */
  const mine=new Set,oops=e=>{if(!bug++)console.error(e)};
- function roster(ps){if(over)return;for(const p of ps)addPlayer(p);for(const o of list)if(!o.you&&!ps.some(p=>p.id===o.id)){o.state='gone';dropCell(o)}
+ function roster(ps){if(over)return;ps0=ps;for(const p of ps)addPlayer(p);for(const o of list)if(!o.you&&!ps.some(p=>p.id===o.id)){o.state='gone';dropCell(o)}
   const m=ps.find(p=>p.id===me);host=!!(m&&m.host);if(m&&m.bot&&!host&&mode!=='ghost'){mode='ghost';S.st='ready';S.flash=0;I.state='gone';dropCell(I);$('drill').hidden=true;say('layer','You were away. A bot is racing for you.')}
   if(!host){bots=null;mine.clear();return}
-  for(const p of ps){if(!p.bot||p.id===me){if(mine.delete(p.id)&&bots)bots.remove(p.id);continue}if(mine.has(p.id))continue;if(!bots)try{bots=new Bots({track:T,level:p.bot===true?level:p.bot||level,random:Math.random})}catch(e){oops(e);return}
+  for(const p of ps){if(!p.bot||p.id===me){if(mine.delete(p.id)&&bots)bots.remove(p.id);continue}if(mine.has(p.id)||ghost&&p.id==='b1')continue;if(!bots)try{bots=new Bots({track:T,level:p.bot===true?level:p.bot||level,random:Math.random})}catch(e){oops(e);return}
    const o=P[p.id];try{bots.add(p.id,{s:eff(o),x:o.x,y:o.y,v:o.v,hp:o.hp,state:o.state,drill:o.drill,slot:o.slot,item:p.item||null,level:p.bot});mine.add(p.id)}catch(e){oops(e)}}}
- function runBots(dt){if(!bots||over)return;I.s=S.s;I.x=S.x;I.y=S.y;I.v=S.v;I.hp=S.hp;I.t=now;I.drill=mode==='egg'?S.drill:0;rank();world.t=t;let out;try{out=bots.step(dt,now,world)}catch(e){oops(e);return}
+ /* the friend's ghost replays its own swim. When that ends early a bot takes the body: as a hunter if it died */
+ let ghT=0;function runGhost(dt){if(!ghost||over||t<0||!host)return;const o=P.b1;if(!o)return;const as=m=>send({t:'as',id:'b1',m}),end=()=>{ghost=null;roster(ps0)};if((ghT-=dt)>0)return;ghT=1/RACE.stateHz;const q=ghostAt(ghost,t),m={t:'p',s:q.s,x:q.x,y:q.y,v:q.v,hp:1,f:0};
+  if(ghost.end==='egg'&&t>=ghost.egg){m.s=STOP;m.x=m.y=0;heard(o,m);as(m);const d=clamp((t-ghost.egg)/(ghost.done-ghost.egg));o.drill=d;as({t:'drill',d});return}
+  heard(o,m);as(m);if(q.over&&ghost.end!=='egg'){const e=ghost.end;if(e!=='cut')as({t:'dead',why:e,by:null});end()}}
+ function record(m){const won=m&&m.winner===me,g=tapeEnd||(eggT?{end:'egg',egg:eggT,done:Math.min(199,won?t:eggT+(t-eggT)/Math.max(.08,S.drill))}:{end:'cut',done:t});return tape.length>5?{...g,seed,level,path:tape}:null}
+ function runBots(dt){runGhost(dt);if(!bots||over)return;I.s=S.s;I.x=S.x;I.y=S.y;I.v=S.v;I.hp=S.hp;I.t=now;I.drill=mode==='egg'?S.drill:0;rank();world.t=t;let out;try{out=bots.step(dt,now,world)}catch(e){oops(e);return}
   if(out)for(const{id,m}of out){const o=P[id];if(!o||!m)continue;if(m.t==='p')heard(o,m);else if(m.t==='drill')o.drill=m.d;send({t:'as',id,m})}}
 
  /* ---------- the end ---------- */
@@ -165,6 +172,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
   if(mode==='play'||mode==='egg'){if(deadT>=0){/* one more frame of play lets the game forget the follower, then the death scene */if(deadT>0&&S.st!=='dying'){S.st='dying';S.endT=0;S.cause=dead.why==='bite'?'cell':dead.why;$('drill').hidden=true}deadT+=dt;if(deadT>1.5)toHunt()}else swim(dt)}
   else if(mode==='hunt')hunt(dt);else if(mode==='end'&&(eggWait+=dt)>2.6)closeUp();
   const z=layer(S.s);if(z!==zone&&mode!=='ready'&&mode!=='win'){zone=z;say('layer',Z[z].n)}
+  if(!tapeEnd&&!eggT&&!over&&t>=tape.length*.5&&(mode==='play'||mode==='egg')){if(mode==='egg')eggT=t;else tape.push([S.s,S.x,S.y])}
   others(dt);things(dt);runBots(dt);
   if(pend){const k=clamp(1-(pendT-now)/1300);if(now>=pendT){item=pend;pend=null;say('item',item);chime()}else if((tickT-=dt)<=0){tickT=.05+k*k*.2;G.sfx('pick',.3,1.9-k*.6,0)}}
   if(mode==='ghost'){/* the room does not send me my own bot, so watch the leader */const l=front();if(l){if(Math.abs(l.ds-S.s)>60){S.s=l.ds-4;flock(-12,66);S.fade=.8}S.s=mix(S.s,l.ds-4,Math.min(1,dt*8));S.tx=l.dx;S.ty=l.dy;for(const q of S.sw)if(q.on&&!q.d)q.s+=20*dt}return}
@@ -267,6 +275,6 @@ export function startRace({link,players,me,seed,at,level,ui}){
  const off=link.on('*',hear);
  function clean(){if(!live)return;live=false;if(rcLive===api)rcLive=null;if(typeof off==='function')off();else if(link.off)link.off('*',hear);removeEventListener('keydown',key);cv.removeEventListener('pointerdown',mouse);cv.removeEventListener('contextmenu',noMenu);clearInterval(idle);tags.remove();
   for(const m of K.all)scene.remove(m);for(const o of list){dropCell(o);G.swimmer(o.k,null)}for(let i=0;i<4;i++)G.swimmer(i,null);G.mine();scene.onBeforeRender=()=>{};S.EX=-2.3;S.cause='';if(ui.actions===acts)ui.actions=null;if(ui.onThrow===throwItem)ui.onThrow=null;bots=null}
- const acts={throwItem,lunge},api={clean,stop(){if(live)G.quit()}};rcLive=api;ui.actions=acts;ui.onThrow=throwItem;
+ const acts={throwItem,lunge},api={clean,record,stop(){if(live)G.quit()}};rcLive=api;ui.actions=acts;ui.onThrow=throwItem;
  for(const m of K.all)scene.add(m);G.enter(M,'ready');S.x=S.tx=lane(I.slot);S.y=S.ty=0;S.EX=EGGFIGHT.slots[I.slot];G.mine(I.color);roster(players);
  return api}

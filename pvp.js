@@ -142,7 +142,7 @@ class Room{
    bots.push(this.add('b'+i,name,level))}
   this.tell()}
  lobby(){for(const p of[...this.ps.values()])if(!p.human&&!p.id.startsWith('b'))this.ps.delete(p.id);for(const p of this.ps.values()){const ready=p.ready;this.fresh(p);p.ready=ready||p.id===this.host}this.phase='lobby';this.act=this.now();this.tell()}
- start(now){const seed=Math.floor(this.random()*2147483647);this.track=makeTrack(seed);this.at=now+RACE.countdown*1000;this.phase='race';this.taken.clear();this.air=[];this.clouds=[];
+ start(now){const seed=this.fixed===undefined?Math.floor(this.random()*2147483647):this.fixed;this.track=makeTrack(seed);this.at=now+RACE.countdown*1000;this.phase='race';this.taken.clear();this.air=[];this.clouds=[];
   for(const p of this.ps.values()){this.fresh(p);p.seen=this.at;p.limT=this.at}
   for(const p of this.humans())this.send(p.id,{t:'go',seed,at:this.at,players:this.list()})}
 
@@ -285,7 +285,7 @@ function connect({code='',create=false,name,server,socket=globalThis.WebSocket})
 
 /* A race against bots with no network. Messages arrive at once and in order: a send made while others are being delivered waits its turn.
    The clock and the referee stop while the page is hidden. Tests may pass clock (ms) and call link.tick() themselves with timer:false. */
-function offline({name,bots=3,level='normal',clock=ntClock,timer=true}){
+function offline({name,bots=3,level='normal',seed,ghost,clock=ntClock,timer=true}){
  const ev=ntEvents(),out=[];let busy=false,ended=false,skip=0,since=ntHidden()?clock():0,beat=0;
  const now=()=>Math.round((since||clock())-skip);
  const room=new Room({now,send:(id,m)=>out.push(m),random:Math.random});
@@ -295,7 +295,7 @@ function offline({name,bots=3,level='normal',clock=ntClock,timer=true}){
   send(m){if(ended)return;room.message('p1',m);drain()},tick(){if(ended||since)return;room.tick();drain()},
   close(){if(ended)return;ended=true;clearInterval(beat);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',hide);room.leave('p1')}};
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',hide);
- out.push({t:'open'});room.join('p1',{t:'hi',v:VERSION,name});room.message('p1',{t:'bots',n:bots,level});
+ out.push({t:'open'});room.join('p1',{t:'hi',v:VERSION,name});room.fixed=seed;room.message('p1',{t:'bots',n:bots,level});if(ghost)room.ps.get('b1').name=ghost.name;
  /* the first messages wait a moment so the caller can add its listeners */
  setTimeout(drain);if(timer)beat=setInterval(link.tick,1000/5);
  return link}
@@ -526,9 +526,28 @@ class Bots{
   return out}
 }
 
+/* ===== ghost.js ===== */
+/* A swim small enough to fit in a link: two bytes a step for the path sideways, one for the distance, twice a second */
+
+
+const GHOST_LEVELS=['easy','normal','hard'],GHOST_ENDS=['egg','cut','acid','strand','cell','tail','fork','bite'],GHOST_STEP=.5;
+const ghB=v=>Math.max(0,Math.min(255,Math.round(v))),gh16=v=>{v=Math.max(0,Math.min(65535,Math.round(v)));return[v>>8,v&255]};
+/* g: {name,level,seed,end,egg,done,path:[[s,x,y]..]} */
+function packGhost(g){const o=[VERSION,g.name[0]<<4|g.name[1],GHOST_LEVELS.indexOf(g.level),GHOST_ENDS.indexOf(g.end),...gh16(g.seed>>>16),...gh16(g.seed&65535),...gh16((g.egg||0)*20),...gh16(g.done*20)];
+ let s=0;for(const p of g.path.slice(0,420)){const d=ghB((p[0]-s)*6);s+=d/6;o.push(d,ghB(p[1]*5+128),ghB(p[2]*5+128))}
+ return btoa(String.fromCharCode(...o)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+/* a link can hold anything, so every value is checked. Gives a ghost, 'old' for another version, or null */
+function readGhost(t){try{if(typeof t!=='string'||t.length>1800||!/^[\w-]+$/.test(t))return null;const b=[...atob(t.replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0));if(b[0]!==VERSION)return'old';
+ const n=(b.length-12)/3;if(n<4||n%1||!GHOST_LEVELS[b[2]]||!GHOST_ENDS[b[3]])return null;const w=i=>b[i]*256+b[i+1],g={name:[b[1]>>4,b[1]&15],level:GHOST_LEVELS[b[2]],end:GHOST_ENDS[b[3]],seed:(w(4)*65536+w(6))%2147483647,egg:w(8)/20,done:w(10)/20,path:[]};
+ let s=0;for(let i=12;i<b.length;i+=3){s=Math.min(STOP,s+Math.min(b[i]/6,42));g.path.push([s,(b[i+1]-128)/5,(b[i+2]-128)/5])}
+ if(g.end==='egg'&&!(g.egg>30&&g.done>g.egg+.4&&g.done<200))return null;return g}catch(e){return null}}
+/* where the ghost is t seconds into the race */
+function ghostAt(g,t){const l=g.path,k=Math.max(0,t/GHOST_STEP),i=Math.min(l.length-1,k|0),a=l[i],b=l[Math.min(l.length-1,i+1)],f=Math.min(1,k-i),q=j=>a[j]+(b[j]-a[j])*f;return{s:q(0),x:q(1),y:q(2),v:(b[0]-a[0])/GHOST_STEP,over:k>=l.length-1}}
+
 /* ===== race.js ===== */
 /* Everything that happens inside the 3D race against other players. The game (game.html) does the tunnel, the swarm and my own swimming;
    this file adds the rivals, capsules, thrown items, hunter mode and the shared egg fight. All positions: s along the tunnel, x and y from its middle. */
+
 
 
 
@@ -577,7 +596,8 @@ function rcBuild(G){
  return{spark,ring,caps,goo,cloud,rope,lens,eye,all}}
 
 /* ---------- one race ---------- */
-function startRace({link,players,me,seed,at,level,ui}){
+function startRace({link,players,me,seed,at,level,ui,ghost}){
+ const tape=[];let tapeEnd=null,eggT=0,ps0=[];
  if(rcLive)rcLive.clean();
  const G=window.Game,{S,THREE,scene,cam,U,Z,cx,cy,Rj,put,burst,COL,thump,wet,scream,chime,clamp,mix,ss,rnd,$,O}=G,K=rcKit||(rcKit=rcBuild(G));
  ui=ui||{};me=me&&me.id||me;const T=makeTrack(seed),MU=ITEMS.mucus,AC=ITEMS.acid,SC=ITEMS.scent,PINK=[.95,.36,.92],SICK=[.62,.78,.12],EYE=[1,.10,.05];
@@ -612,7 +632,7 @@ function startRace({link,players,me,seed,at,level,ui}){
  const reachOut=(c,k)=>{if(c.arm)c.arm.forEach((m,i)=>{const a=i*1.571+.8,q=Math.min(1,k);m.h=m.t=null;m.cd=1;m.x=mix(m.x,Math.cos(a)*.42,q);m.y=mix(m.y,Math.sin(a)*.42,q);m.z=mix(m.z,-.9,q);m.L=mix(m.L,c.r+4.2,q)})};
 
  /* ---------- items ---------- */
- function target(){const e=eff(I);let f=null,b=null,fs=1e9,bs=-1e9;for(const o of list){if(o.you||!racing(o))continue;const q=score(o);if(q>=score(I)){if(q<fs){fs=q;f=o}}else if(q>bs){bs=q;b=o}}return f?{o:f,ahead:true}:b?{o:b,ahead:false}:null}
+ function target(){const e=eff(I);let f=null,b=null,fs=1e9,bs=-1e9;for(const o of list){if(o.you||!racing(o)||ghost&&o.id==='b1')continue;const q=score(o);if(q>=score(I)){if(q<fs){fs=q;f=o}}else if(q>bs){bs=q;b=o}}return f?{o:f,ahead:true}:b?{o:b,ahead:false}:null}
  function throwItem(){if(!live||!item||over||!(mode==='play'||mode==='egg')||deadT>=0||now-lastThrow<700)return false;const q=target();if(!q)return false;lastThrow=now;const o=q.o;let s=eff(o),x=o.x,y=o.y;
   if(item==='mucus')s+=o.v*MU.flight;else if(item==='acid'){if(q.ahead)s+=AC.ahead;else{s=S.s-9;x=S.x;y=S.y}}
   s=Math.max(2,Math.min(STOP-.5,s));if(atEgg(o)&&!(item==='acid'&&!q.ahead)){x=EGGFIGHT.slots[o.slot];y=0}if(item==='acid'&&Math.abs(s-FORK)<8)s=FORK-9;send({t:'throw',to:o.id,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2)});return true}
@@ -627,7 +647,7 @@ function startRace({link,players,me,seed,at,level,ui}){
 
  /* ---------- death, hunting and coming back ---------- */
  function died(why){if(deadT>=0||over||!(mode==='play'||mode==='egg'))return;let by=null;if(why==='bite')by=bitten;else if(why==='acid'&&now<burnEnd)by=burnBy;else if(now<gooEnd&&why!=='fork')by=gooBy;else if(why==='cell'&&now<tagEnd)by=tagBy;if(by===me)by=null;
-  dead={why,by};deadT=0;item=pend=null;tagEnd=0;I.state='hunt';I.drill=0;send({t:'dead',why,by});scream(.3);S.shake=1;S.flash=1;S.hp=.01;const c=G.world(S.s,S.x,S.y);burst(44,...c,13,COL.RED,.15,0,0,-4,1.3);burst(26,...c,9,COL.DUST,.12,0,0,-4,1.2)}
+  if(!tapeEnd&&!eggT)tapeEnd={end:why,done:t};dead={why,by};deadT=0;item=pend=null;tagEnd=0;I.state='hunt';I.drill=0;send({t:'dead',why,by});scream(.3);S.shake=1;S.flash=1;S.hp=.01;const c=G.world(S.s,S.x,S.y);burst(44,...c,13,COL.RED,.15,0,0,-4,1.3);burst(26,...c,9,COL.DUST,.12,0,0,-4,1.2)}
  function toHunt(){deadT=-1;mode='hunt';S.st='hunt';S.cause='';S.hp=1;S.en=1;S.flash=0;gooT=0;eyeT=9;safeT=0;eggHunt=false;gnaw=0;cool=.8;lungeT=0;held=true;$('drill').hidden=$('look').hidden=true;G.label('Lunge');I.state='hunt';myCell=cellFor(I);surface();S.fade=1;say('hunter',dead&&dead.why,dead&&P[dead.by]?P[dead.by].name:'')}
  /* pop out of the wall ahead of the leader */
  function surface(){const o=front(),lead=o?eff(o):S.s;hs=clamp(lead+HUNTER.ahead,20,STOP-14);S.s=hs;const a=rnd(6.283),r=Rj(hs)*.8;S.x=Math.cos(a)*r;S.y=Math.sin(a)*r;S.tx=S.ty=0;dig=0;dug=false;lonely=0;flock(-72,-4);burst(40,...G.world(hs,S.x,S.y),12,COL.RED,.2,0,0,0,1.4);wet(.9,350,.5)}
@@ -673,12 +693,17 @@ function startRace({link,players,me,seed,at,level,ui}){
 
  /* ---------- bots: the host's page runs them ---------- */
  const mine=new Set,oops=e=>{if(!bug++)console.error(e)};
- function roster(ps){if(over)return;for(const p of ps)addPlayer(p);for(const o of list)if(!o.you&&!ps.some(p=>p.id===o.id)){o.state='gone';dropCell(o)}
+ function roster(ps){if(over)return;ps0=ps;for(const p of ps)addPlayer(p);for(const o of list)if(!o.you&&!ps.some(p=>p.id===o.id)){o.state='gone';dropCell(o)}
   const m=ps.find(p=>p.id===me);host=!!(m&&m.host);if(m&&m.bot&&!host&&mode!=='ghost'){mode='ghost';S.st='ready';S.flash=0;I.state='gone';dropCell(I);$('drill').hidden=true;say('layer','You were away. A bot is racing for you.')}
   if(!host){bots=null;mine.clear();return}
-  for(const p of ps){if(!p.bot||p.id===me){if(mine.delete(p.id)&&bots)bots.remove(p.id);continue}if(mine.has(p.id))continue;if(!bots)try{bots=new Bots({track:T,level:p.bot===true?level:p.bot||level,random:Math.random})}catch(e){oops(e);return}
+  for(const p of ps){if(!p.bot||p.id===me){if(mine.delete(p.id)&&bots)bots.remove(p.id);continue}if(mine.has(p.id)||ghost&&p.id==='b1')continue;if(!bots)try{bots=new Bots({track:T,level:p.bot===true?level:p.bot||level,random:Math.random})}catch(e){oops(e);return}
    const o=P[p.id];try{bots.add(p.id,{s:eff(o),x:o.x,y:o.y,v:o.v,hp:o.hp,state:o.state,drill:o.drill,slot:o.slot,item:p.item||null,level:p.bot});mine.add(p.id)}catch(e){oops(e)}}}
- function runBots(dt){if(!bots||over)return;I.s=S.s;I.x=S.x;I.y=S.y;I.v=S.v;I.hp=S.hp;I.t=now;I.drill=mode==='egg'?S.drill:0;rank();world.t=t;let out;try{out=bots.step(dt,now,world)}catch(e){oops(e);return}
+ /* the friend's ghost replays its own swim. When that ends early a bot takes the body: as a hunter if it died */
+ let ghT=0;function runGhost(dt){if(!ghost||over||t<0||!host)return;const o=P.b1;if(!o)return;const as=m=>send({t:'as',id:'b1',m}),end=()=>{ghost=null;roster(ps0)};if((ghT-=dt)>0)return;ghT=1/RACE.stateHz;const q=ghostAt(ghost,t),m={t:'p',s:q.s,x:q.x,y:q.y,v:q.v,hp:1,f:0};
+  if(ghost.end==='egg'&&t>=ghost.egg){m.s=STOP;m.x=m.y=0;heard(o,m);as(m);const d=clamp((t-ghost.egg)/(ghost.done-ghost.egg));o.drill=d;as({t:'drill',d});return}
+  heard(o,m);as(m);if(q.over&&ghost.end!=='egg'){const e=ghost.end;if(e!=='cut')as({t:'dead',why:e,by:null});end()}}
+ function record(m){const won=m&&m.winner===me,g=tapeEnd||(eggT?{end:'egg',egg:eggT,done:Math.min(199,won?t:eggT+(t-eggT)/Math.max(.08,S.drill))}:{end:'cut',done:t});return tape.length>5?{...g,seed,level,path:tape}:null}
+ function runBots(dt){runGhost(dt);if(!bots||over)return;I.s=S.s;I.x=S.x;I.y=S.y;I.v=S.v;I.hp=S.hp;I.t=now;I.drill=mode==='egg'?S.drill:0;rank();world.t=t;let out;try{out=bots.step(dt,now,world)}catch(e){oops(e);return}
   if(out)for(const{id,m}of out){const o=P[id];if(!o||!m)continue;if(m.t==='p')heard(o,m);else if(m.t==='drill')o.drill=m.d;send({t:'as',id,m})}}
 
  /* ---------- the end ---------- */
@@ -694,6 +719,7 @@ function startRace({link,players,me,seed,at,level,ui}){
   if(mode==='play'||mode==='egg'){if(deadT>=0){/* one more frame of play lets the game forget the follower, then the death scene */if(deadT>0&&S.st!=='dying'){S.st='dying';S.endT=0;S.cause=dead.why==='bite'?'cell':dead.why;$('drill').hidden=true}deadT+=dt;if(deadT>1.5)toHunt()}else swim(dt)}
   else if(mode==='hunt')hunt(dt);else if(mode==='end'&&(eggWait+=dt)>2.6)closeUp();
   const z=layer(S.s);if(z!==zone&&mode!=='ready'&&mode!=='win'){zone=z;say('layer',Z[z].n)}
+  if(!tapeEnd&&!eggT&&!over&&t>=tape.length*.5&&(mode==='play'||mode==='egg')){if(mode==='egg')eggT=t;else tape.push([S.s,S.x,S.y])}
   others(dt);things(dt);runBots(dt);
   if(pend){const k=clamp(1-(pendT-now)/1300);if(now>=pendT){item=pend;pend=null;say('item',item);chime()}else if((tickT-=dt)<=0){tickT=.05+k*k*.2;G.sfx('pick',.3,1.9-k*.6,0)}}
   if(mode==='ghost'){/* the room does not send me my own bot, so watch the leader */const l=front();if(l){if(Math.abs(l.ds-S.s)>60){S.s=l.ds-4;flock(-12,66);S.fade=.8}S.s=mix(S.s,l.ds-4,Math.min(1,dt*8));S.tx=l.dx;S.ty=l.dy;for(const q of S.sw)if(q.on&&!q.d)q.s+=20*dt}return}
@@ -796,12 +822,13 @@ function startRace({link,players,me,seed,at,level,ui}){
  const off=link.on('*',hear);
  function clean(){if(!live)return;live=false;if(rcLive===api)rcLive=null;if(typeof off==='function')off();else if(link.off)link.off('*',hear);removeEventListener('keydown',key);cv.removeEventListener('pointerdown',mouse);cv.removeEventListener('contextmenu',noMenu);clearInterval(idle);tags.remove();
   for(const m of K.all)scene.remove(m);for(const o of list){dropCell(o);G.swimmer(o.k,null)}for(let i=0;i<4;i++)G.swimmer(i,null);G.mine();scene.onBeforeRender=()=>{};S.EX=-2.3;S.cause='';if(ui.actions===acts)ui.actions=null;if(ui.onThrow===throwItem)ui.onThrow=null;bots=null}
- const acts={throwItem,lunge},api={clean,stop(){if(live)G.quit()}};rcLive=api;ui.actions=acts;ui.onThrow=throwItem;
+ const acts={throwItem,lunge},api={clean,record,stop(){if(live)G.quit()}};rcLive=api;ui.actions=acts;ui.onThrow=throwItem;
  for(const m of K.all)scene.add(m);G.enter(M,'ready');S.x=S.tx=lane(I.slot);S.y=S.ty=0;S.EX=EGGFIGHT.slots[I.slot];G.mine(I.color);roster(players);
  return api}
 
 /* ===== ui.js ===== */
 /* Every PvP screen: menus, lobby, race HUD, results. One export; everything else stays inside it. */
+
 
 
 function initUI({Game,connect,offline,startRace}){
@@ -824,7 +851,7 @@ const server=(()=>{const fixed=typeof PVP_SERVER==='string'?PVP_SERVER:'';try{co
 const btn=(id,q,x='')=>`<button id="${id}" ${x}>${q}</button>`;
 const pick=(id,label,list)=>`<div class="pvrow" id="${id}" role="group" aria-label="${label}"><span>${label}</span>${list.map(q=>`<button class="pvs" data-v="${q}">${cap(''+q)}</button>`).join('')}</div>`;
 const page=(id,inside)=>mk(`<section class="pg pv" id="${id}" hidden>${inside}</section>`);
-page('pvHome',`<h1>Race others</h1><p>You are <b id="pvMe"></b></p><nav>${btn('pvBot','Race bots now')}${btn('pvMake','Make a room')}${btn('pvJoinB','Join a room')}${btn('pvNameB','Your name')}${btn('pvSet','Bots')}${btn('pvHow','How racing works')}${btn('pvOut','Back')}</nav>`);
+page('pvHome',`<h1>Race others</h1><p>You are <b id="pvMe"></b></p><nav>${btn('pvBot','Race bots now')}${btn('pvTurn','Take turns with a friend')}${btn('pvMake','Make a room')}${btn('pvJoinB','Join a room')}${btn('pvNameB','Your name')}${btn('pvSet','Bots')}${btn('pvHow','How racing works')}${btn('pvOut','Back')}</nav>`);
 page('pvName',`<h1 id="pvBig" aria-live="polite"></h1>${['First','Last'].map((q,i)=>`<div class="pvrow" role="group" aria-label="${q} word"><span>${q} word</span><button class="pvs" data-w="${i}" data-d="15">Previous</button><button class="pvs" data-w="${i}" data-d="1">Next</button></div>`).join('')}<nav>${btn('pvMix','Surprise me')}${btn('pvNameOk','Done')}</nav>`);
 page('pvBots',`<h1>Race bots</h1>${pick('pvN','Rivals',[1,2,3])}${pick('pvL','Level',LEVELS)}<nav>${btn('pvGo','Start')}${btn('pvBotsBack','Back')}</nav>`);
 page('pvRules','<h1>How racing works</h1><ol><li>First to reach the egg and break in wins.</li><li>Touch a capsule to pick up something to throw.</li><li>Press Throw. It aims at the racer ahead of you.</li><li>If something is coming at you, swerve.</li><li>If you die, you hunt. Bite a racer to swap places.</li><li>At the egg, tap as fast as you can.</li></ol><nav>'+btn('pvRulesBack','Back')+'</nav>');
@@ -832,10 +859,11 @@ page('pvJoin',`<h1>Join a room</h1><p id="pvJoinP">Type the 4 letters your frien
 page('pvRoom',`<div class="pva"><p id="pvSay">Read this code out loud, or send the link.</p><h1 id="pvC"></h1>${btn('pvCopy','Copy link')}<p id="pvLink" hidden></p></div><div class="pvb"><ul id="pvP" aria-label="Racers"></ul><div id="pvHost">${pick('pvRN','Bots',[0,1,2,3])}${pick('pvRL','Level',LEVELS)}</div><p id="pvWhy" role="status"></p><nav>${btn('pvStart','Start','aria-describedby="pvWhy"')}${btn('pvReady','Ready','aria-pressed="false"')}${btn('pvLeave','Leave the room')}</nav></div>`);
 page('pvNote','<h1></h1><p role="alert"></p><nav></nav>');
 page('pvMenu',`<h1>Still racing</h1><p id="pvMenuP"></p><nav id="pvM1">${btn('pvKeep','Keep racing')}${btn('pvMSet','Settings')}${btn('pvQuit','Leave the race')}</nav><nav id="pvM2" hidden>${btn('pvNo','Stay in the race')}${btn('pvYes','Leave now')}</nav>`);
-page('pvEnd',`<div class="pva"><h1></h1><p id="pvHowWon"></p><ol id="pvO"></ol></div><div class="pvb"><div class="pvrow" id="pvE" role="group" aria-label="Say something">${EMOTES.map((q,i)=>`<button class="pvs" data-i="${i}">${q}</button>`).join('')}</div><p id="pvEndP" role="status"></p><span id="pvHear" role="log"></span><nav>${btn('pvLife','See the life you won')}${btn('pvAgain','Race again')}${btn('pvChange','Change setup')}${btn('pvEndOut','Leave')}</nav></div>`);
+page('pvEnd',`<div class="pva"><h1></h1><p id="pvHowWon"></p><ol id="pvO"></ol></div><div class="pvb"><div class="pvrow" id="pvE" role="group" aria-label="Say something">${EMOTES.map((q,i)=>`<button class="pvs" data-i="${i}">${q}</button>`).join('')}</div><p id="pvEndP" role="status"></p><span id="pvHear" role="log"></span><nav>${btn('pvNext','')}${btn('pvLife','See the life you won')}${btn('pvAgain','Race again')}${btn('pvSend','Send a friend your ghost')}${btn('pvChange','Change setup')}${btn('pvEndOut','Leave')}</nav></div>`);
 const on=(id,f)=>$(id).onclick=f,shown=()=>document.querySelector('.pv:not([hidden])');
 /* where Escape goes on each page */
-const back={pvHome:()=>open('menu'),pvName:home,pvBots:home,pvRules:home,pvJoin:leave,pvRoom:leave,pvNote:leave,pvMenu:()=>$('pvM2').hidden?keep():confirm(false),pvEnd:leave};
+page('pvSwap',`<h1></h1><p></p><nav>${btn('pvGoNow','')}${btn('pvSwapOut','Back')}</nav>`);
+const back={pvSwap:leave,pvHome:()=>open('menu'),pvName:home,pvBots:home,pvRules:home,pvJoin:leave,pvRoom:leave,pvNote:leave,pvMenu:()=>$('pvM2').hidden?keep():confirm(false),pvEnd:leave};
 function go(id,first){film=false;Game.lifeOff&&Game.lifeOff();open(id);$(id).scrollTop=0;if(first)$(first).focus({preventScroll:true})}
 function home(){text($('pvMe'),nameOf(mem.name));go('pvHome','pvBot')}
 const mark=(id,q)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===''+q)};
@@ -870,10 +898,10 @@ function fail(why){const wasNew=making,c=code,retry=wasNew?['Try again',make]:['
  else note('No connection','The room server did not answer. Some schools block it. Bots work without it.',[BOTS,retry,BACK])}
 
 /* ---------- the connection ---------- */
-let film=false,lived='',link=null,room=null,race=null,solo=false,making=false,code='',level='normal',wait=0,people={},thrower='',result=null,poll=0,asked=false,again=false,dead=false;
+let ghost=null,turns=null,tape=null,film=false,lived='',link=null,room=null,race=null,solo=false,making=false,code='',level='normal',wait=0,people={},thrower='',result=null,poll=0,asked=false,again=false,dead=false;
 const me=()=>room&&room.players.find(q=>q.id===link.id),nameFor=id=>people[id]?nameOf(people[id].name):'Someone';
 function drop(){clearTimeout(wait);clearInterval(poll);stopRace();const l=link;link=room=result=null;asked=again=dead=false;if(l)try{l.close()}catch(e){}}
-function leave(){drop();if(location.hash)history.replaceState(null,'',location.href.split('#')[0]);home()}
+function leave(){ghost=turns=null;drop();if(location.hash)history.replaceState(null,'',location.href.split('#')[0]);home()}
 /* listen to a link; messages from a link we already left are ignored */
 function use(l){link=l;const hear=(t,f)=>l.on(t,m=>{if(link===l)f(m||{})});
  hear('no',m=>fail(m.why));hear('lost',()=>{if(solo)return;if(result){dead=true;if(!race){ending();$('pvEndOut').focus()}return}
@@ -881,13 +909,24 @@ function use(l){link=l;const hear=(t,f)=>l.on(t,m=>{if(link===l)f(m||{})});
  hear('room',m=>{clearTimeout(wait);room=m;level=m.level||level;for(const q of m.players)people[q.id]=q;if(race)return;
   if(solo){if(m.phase==='lobby'&&!asked){asked=true;l.send({t:'start'})}return}
   if(m.code)code=m.code;if(m.phase==='lobby'){result=null;lobby()}else if(result)ending()});
- hear('go',m=>{clearTimeout(wait);if(race)stopRace();result=null;asked=false;for(const q of m.players||[])people[q.id]=q;hudOn();open('');race=startRace({link:l,players:m.players||room.players,me:l.id,seed:m.seed,at:m.at,level,ui})||{}});
+ hear('go',m=>{clearTimeout(wait);if(race)stopRace();result=null;asked=false;for(const q of m.players||[])people[q.id]=q;hudOn();open('');race=startRace({ghost,link:l,players:m.players||room.players,me:l.id,seed:m.seed,at:m.at,level,ui})||{}});
  hear('throw',m=>thrower=nameFor(m.id));hear('left',m=>{if(race&&m.id!==l.id)line(nameFor(m.id)+' left. A bot took over.')});
  hear('over',over);hear('emote',m=>emote(m.id,m.i))}
 function online(o){if(!server)return fail('off');drop();solo=false;people={};making=!!o.create;
  wait=setTimeout(()=>fail('server'),9000);try{use(connect({...o,name:mem.name,server}))}catch(e){fail('server')}}
 function make(){code='';if(server)note('Making a room','One moment.',[['Cancel',leave]]);online({create:true})}
-function raceBots(){drop();solo=true;making=false;people={};level=mem.level;Game.audio();use(offline({name:mem.name,bots:mem.bots,level}))}
+function raceBots(){ghost=turns=null;solorace(mem.level)}
+function solorace(l){drop();solo=true;making=false;people={};level=l;Game.audio();use(offline({name:racer(),bots:ghost?3:mem.bots,level:l,ghost,seed:ghost?ghost.seed:undefined}))}
+/* ---------- play a friend without a server: hand over the device, or send them your ghost in a link ---------- */
+const racer=()=>turns?turns.names[turns.at]:mem.name;
+function swap(){const n=nameOf(racer()),p=$('pvSwap');text(p.children[0],n+', you are up');text(p.children[1],ghost?'Beat the ghost of '+nameOf(ghost.name)+' on the same track. It swims exactly the way they did.':'You swim first. Then hand over the device, and your friend races your ghost on the same track.');text($('pvGoNow'),'I am '+n+', go');go('pvSwap','pvGoNow')}
+function takeTurns(){let b;do b=[word(-1,FIRST),word(-1,LAST)];while(b[0]===mem.name[0]);turns={names:[mem.name,b],at:0,wins:[0,0]};ghost=null;swap()}
+on('pvTurn',takeTurns);on('pvGoNow',()=>solorace(ghost?ghost.level:mem.level));on('pvSwapOut',leave);
+/* the best swim so far stays the one to beat */
+on('pvNext',()=>{if(!turns)return;const beat=!ghost||ahead();turns.at^=1;if(beat&&tape)ghost=tape;else if(ghost&&''+ghost.name===''+racer())turns.at^=1;swap()});
+/* a ghost that died is judged by how far it got, not by the bot that carries on in its body */
+const ahead=()=>{const far=g=>g.end==='egg'?1e9:g.path[g.path.length-1][0];return ghost.end==='egg'?result.order.indexOf(link.id)<result.order.indexOf('b1'):!!tape&&far(tape)>far(ghost)};
+on('pvSend',async()=>{if(!tape)return;const url=location.href.split('#')[0]+'#G'+packGhost(tape),say='Beat my swim in One in 300 Million';try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:say,url});return text($('pvEndP'),'Sent.')}await navigator.clipboard.writeText(url);text($('pvEndP'),'Link copied. Paste it to a friend. It opens a race against your ghost.')}catch(e){if(e&&e.name==='AbortError')return;prompt('Copy this link for your friend',url)}});
 on('pvMake',make);on('pvJoinB',()=>server?joinPage():fail('off'));
 
 /* ---------- join ---------- */
@@ -898,7 +937,8 @@ function joinPage(q=''){box.value=q;box.readOnly=false;text($('pvJoinS'),'');cel
 function join(q){joinPage(q);box.readOnly=true;code=q;text($('pvJoinS'),'Looking for room '+q+'.');online({code:q})}
 box.oninput=()=>{const raw=box.value,q=clean(raw);if(raw.toUpperCase()!==q)box.value=q;cellsShow();text($('pvJoinS'),/^[a-z]*[ilou][a-z]*$/i.test(raw)?'Codes never use I, L, O or U.':'');if(q.length===4&&!box.readOnly)join(q)};
 on('pvJoinBack',leave);
-const fromLink=()=>{const q=clean(location.hash.slice(1));if(/^#[a-z]{4}$/i.test(location.hash)&&q.length===4&&!race&&q!==code)server?join(q):fail('off')};
+const fromLink=()=>{if(/^#G/.test(location.hash)&&!race){const g=readGhost(location.hash.slice(2));if(g&&g!=='old'){turns=null;ghost=g;const p=$('pvSwap'),n=nameOf(g.name);text(p.children[0],n+' dares you');text(p.children[1],'Race their ghost on the same track. It swims exactly the way they did, and two bots join in.');text($('pvGoNow'),'Race the ghost');return go('pvSwap','pvGoNow')}return note('That link does not work',g==='old'?'It was made with another version of the game. Ask your friend to load the page again and send a new one.':'Part of it may be missing. Ask your friend to send it again.',[BOTS,BACK])}
+ const q=clean(location.hash.slice(1));if(/^#[a-z]{4}$/i.test(location.hash)&&q.length===4&&!race&&q!==code)server?join(q):fail('off')};
 addEventListener('hashchange',fromLink);
 
 /* ---------- the room before a race ---------- */
@@ -971,23 +1011,25 @@ on('pvKeep',keep);on('pvNo',keep);on('pvMSet',()=>Game.show('set'));on('pvQuit',
 /* ---------- after a race ---------- */
 function stopRace(){if(!race)return;const r=race;race=null;clearInterval(poll);try{r.stop&&r.stop()}finally{Game.quit();hudOff()}}
 /* race.js plays its ending, then puts the game back to its menu state: that is the moment for the results. The time limit is only for safety */
-function over(m){result=m;lived='';if(!race)return ending();if(m.why==='egg'&&(shown()||!$('set').hidden))keep();clearInterval(poll);const t0=performance.now();poll=setInterval(()=>{if(Game.S.st==='menu'||performance.now()-t0>20000)done()},60)}
+function over(m){tape=race&&race.record?race.record(m):null;if(tape)tape.name=solo?racer():mem.name;result=m;lived='';if(!race)return ending();if(m.why==='egg'&&(shown()||!$('set').hidden))keep();clearInterval(poll);const t0=performance.now();poll=setInterval(()=>{if(Game.S.st==='menu'||performance.now()-t0>20000)done()},60)}
 function done(){if(!race||!result)return;stopRace();Game.S.fade=1;if(!solo&&room.phase==='lobby'){result=null;lobby()}else ending()}
 const deeds=q=>{q=q||{};const a=[];a.push(q.thrown?'Threw '+q.thrown+(q.landed?', '+q.landed+' hit':', none hit'):'Threw nothing');if(q.bites)a.push('bit '+times(q.bites));a.push(q.deaths?'died '+times(q.deaths):'never died');return a.join(', ')};
 function ending(){if(film)return;const m=result,won=m.winner===link.id,h=$('pvEnd').querySelector('h1'),here=$('pvEnd').hidden,mine=me(),host=solo||mine&&mine.host;text(h,won?'You won':m.winner?nameFor(m.winner)+' won':'Nobody won');
- $('pvLife').hidden=!(won&&m.why==='egg')||!!lived;text($('pvHowWon'),lived?lived:m.why==='egg'?won?'You broke into the egg first.':'They broke into the egg first.':m.why==='time'?'Time ran out. The furthest swimmer wins.':'Every racer died. The furthest swimmer wins.');
- if(here){$('pvO').textContent='';m.order.forEach((id,i)=>{const e=mk('<li><em></em><i></i><b></b><span></span><small></small></li>',$('pvO'));e.dataset.id=id;e.children[0].textContent=ORD[i+1];e.children[1].style.color=CSSCOLORS[(people[id]||{}).slot]||'';e.children[2].textContent=nameFor(id);e.children[3].textContent=id===link.id?'You':'';e.children[4].textContent=deeds(m.stats&&m.stats[id])})}
+ $('pvLife').hidden=!(won&&m.why==='egg')||!!lived;$('pvNext').hidden=!solo||!turns||!tape;$('pvSend').hidden=!solo||!tape;if(turns)text($('pvNext'),'Hand it over. Next racer');
+ const duel=solo&&ghost&&m.order.includes('b1')?ahead()?'You beat the ghost of '+nameFor('b1')+'. ':'The ghost of '+nameFor('b1')+' was faster. ':'';text($('pvHowWon'),lived?lived:duel+(m.why==='egg'?won?'You broke into the egg first.':'They broke into the egg first.':m.why==='time'?'Time ran out. The furthest swimmer wins.':'Every racer died. The furthest swimmer wins.'));
+ if(here){$('pvO').textContent='';m.order.forEach((id,i)=>{const e=mk('<li><em></em><i></i><b></b><span></span><small></small></li>',$('pvO'));e.dataset.id=id;e.children[0].textContent=ORD[i+1];e.children[1].style.color=CSSCOLORS[(people[id]||{}).slot]||'';e.children[2].textContent=nameFor(id)+(solo&&ghost&&id==='b1'?' (ghost)':'');e.children[3].textContent=id===link.id?'You':'';e.children[4].textContent=deeds(m.stats&&m.stats[id])})}
  $('pvE').hidden=solo;const set=mine&&mine.ready,late=room&&room.players.find(q=>!q.bot&&!q.host&&!q.ready);text($('pvEndP'),solo?'':!host?set?'You are in. The host starts the race.':'The host starts the next race.':late?nameFor(late.id)+' is not ready yet.':'');text($('pvAgain'),host||!set?'Race again':'Waiting for the host');$('pvAgain').setAttribute('aria-disabled',!host&&!!set);
  if(dead){$('pvAgain').hidden=$('pvChange').hidden=$('pvE').hidden=true;text($('pvEndP'),'The connection was lost.')}
  else $('pvAgain').hidden=false;$('pvChange').hidden=!host;
- if(here)go('pvEnd',dead?'pvEndOut':'pvAgain')}
+ if(here)go('pvEnd',dead?'pvEndOut':turns&&tape?'pvNext':'pvAgain')}
 function emote(id,i){const e=[...$('pvO').children].find(q=>q.dataset.id===id);if(!e||!EMOTES[i])return;const b=e.children[3];text(b,EMOTES[i]);text($('pvHear'),nameFor(id)+' says '+EMOTES[i]);clearTimeout(e.t);e.t=setTimeout(()=>text(b,link&&id===link.id?'You':''),5000)}
 $('pvE').onclick=e=>{const i=e.target.dataset.i;if(i)link.send({t:'emote',i:+i})};
-on('pvAgain',()=>{if(solo)return raceBots();again=!!(me()&&me().host);link.send({t:'again'})});
+on('pvAgain',()=>{if(solo)return ghost||turns?solorace(ghost?ghost.level:mem.level):raceBots();again=!!(me()&&me().host);link.send({t:'again'})});
 on('pvLife',()=>{film=true;Game.life(q=>{film=false;lived=q;ending()})});
-on('pvChange',()=>{if(solo){drop();go('pvBots','pvGo')}else link.send({t:'again'})});on('pvEndOut',leave);
+on('pvChange',()=>{if(solo){ghost=turns=null;drop();go('pvBots','pvGo')}else link.send({t:'again'})});on('pvEndOut',leave);
 
 const ui={hud,say,menu,actions:{}};
+$('pvMake').hidden=$('pvJoinB').hidden=!server; /* no dead ends: rooms show up once there is a server */
 const b=$('pvpBtn');b.hidden=false;b.onclick=home;fromLink();
 return ui}
 
