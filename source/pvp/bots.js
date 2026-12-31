@@ -36,7 +36,7 @@ class Brain{
  burn(d,why,by=null){if(this.safe>0)return;this.hp-=d;if(this.hp<=0)this.die(why,by)}
 
  hear(m,now){const me=this.id;switch(m.t){
-  case'took':if(m.id===me){this.item=m.kind;const w=this.L.wait;this.useT=this.clock+w[0]+this.R()*(w[1]-w[0])}break;
+  case'took':if(m.id===me){this.item=m.kind;const w=this.L.wait;this.useT=this.clock+1.3+w[0]+this.R()*(w[1]-w[0])}break;
   case'throw':if(this.mode==='swim'&&(m.to===me||m.kind==='mucus')){const late=this.L.react*(.75+this.R()*.7);
    if(m.kind==='mucus'&&this.R()<this.L.dodge)this.dodge={x:m.x,y:m.y,s:m.s,at:m.at,go:now+late*1000};
    if(m.kind==='mucus')this.B.note(this,'aimed',m)}break;
@@ -101,8 +101,8 @@ class Brain{
   if(this.wave>0){this.wave-=16*dt;if(this.wave<s-45)this.wave=-999;else if(Math.abs(this.wave-s)<4&&Math.hypot(this.x,this.y)>radius(s)*.62&&this.slow<=0)this.slow=.5}}
 
  cell(c,dt,anger){const a=c.s-this.s,hide=this.cover||a<-2;
-  if(!hide){const dx=this.x-c.x,dy=this.y-c.y,l=Math.hypot(dx,dy)||1,sp=Math.min((a<62?9:2)*anger*dt,l);c.x+=dx/l*sp;c.y+=dy/l*sp}
-  if(a>-3)c.s-=c.go*dt;if(c.w&&a<40)c.w=Math.max(0,c.w-dt*3);
+  if(!hide){const dx=this.x-c.x,dy=this.y-c.y,l=Math.hypot(dx,dy)||1,sp=Math.min((a<62?8.2:2)*anger*dt,l);c.x+=dx/l*sp;c.y+=dy/l*sp}
+  if(a>-3)c.s-=c.go*dt;if(c.w&&a<120)c.w=Math.max(0,c.w-dt*1.1);
   const R=radius(c.s),lm=Math.max(1,R-c.r*.7+c.w*c.r*2.3),l=Math.hypot(c.x,c.y)||1;if(l>lm||c.w){c.x*=lm/l;c.y*=lm/l}
   const dx=this.x-c.x,dy=this.y-c.y,d=Math.hypot(a,dx,dy);
   if(d<c.r+.45)return this.hurt(c.go?.34:.24,'cell',.8);

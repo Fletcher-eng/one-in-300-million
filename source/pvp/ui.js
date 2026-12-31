@@ -121,7 +121,9 @@ on('pvCopy',async()=>{const url=location.href.split('#')[0]+'#'+code,b=$('pvCopy
 
 /* ---------- race HUD ---------- */
 const hudBox=$('hud'),track=mk('<div id="pvTrack" aria-hidden="true"><em></em></div>',hudBox),lines=mk('<div id="pvLines" role="log" aria-live="polite"></div>',hudBox),count=mk('<div id="pvCount" aria-live="assertive"><b></b><p></p></div>',hudBox);
-const toss=mk('<button id="pvThrow" tabindex="-1" hidden><span></span><small>E</small></button>',hudBox),charge=mk('<div class="line" id="pvCharge"><b></b></div>',$('mid'));
+/* item pictures, drawn here so nothing has to load */
+const ART={mucus:'<path d="M12 9c5-5 15-5 19 0 5 1 6 9 2 12l-1 9c0 4-5 4-5 0l-1-6-3 0-1 11c0 4-6 4-6 0l-1-10-2-1-1 6c0 4-5 4-5 0l0-9c-5-4-2-12 5-12z"/>',acid:'<path d="M11 30a7 7 0 0 1-1-14 9 9 0 0 1 16-5 7 7 0 0 1 8 6 7 7 0 0 1-2 13z"/><circle cx="14" cy="36" r="2.2"/><circle cx="22" cy="38" r="1.6"/><circle cx="29" cy="35.500" r="2.400"/>',scent:'<circle cx="22" cy="22" r="7"/><circle cx="22" cy="7" r="2.600"/><circle cx="22" cy="37" r="2.600"/><circle cx="7" cy="22" r="2.600"/><circle cx="37" cy="22" r="2.600"/><circle cx="11.500" cy="11.500" r="2"/><circle cx="32.500" cy="32.500" r="2"/><circle cx="32.500" cy="11.500" r="2"/><circle cx="11.500" cy="32.500" r="2"/>'},pic=k=>`<svg class="${k}" viewBox="0 0 44 44" aria-hidden="true">${ART[k]}</svg>`;
+const toss=mk('<button id="pvThrow" tabindex="-1" hidden><i><b></b></i><span></span><small>E</small></button>',hudBox),reel=toss.querySelector('b'),charge=mk('<div class="line" id="pvCharge"><b></b></div>',$('mid'));
 const dots=[0,1,2,3].map(()=>mk('<i hidden></i>',track));let countT=0;
 const act=k=>{const a=ui.actions;if(a&&a[k])a[k]()};
 /* pointerdown so a second thumb works while the first one steers; plain clicks cover screen readers */
@@ -129,12 +131,16 @@ toss.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();a
 $('go').addEventListener('pointerdown',()=>{if(race&&hudBox.classList.contains('hunt')&&!hudBox.classList.contains('eggs'))act('lunge')});
 function hudOn(){hudBox.classList.add('racing');hudBox.classList.remove('hunt','eggs');lines.textContent='';toss.hidden=true;text($('tail'),'');text($('alive'),'');for(const d of dots)d.hidden=true;text(count.firstChild,'');text(count.lastChild,'Reach the egg first');count.className='on'}
 function hudOff(){hudBox.classList.remove('racing','hunt','eggs');lines.textContent='';toss.hidden=true;count.className='';clearTimeout(countT);text($('tail'),'');$('tail').style.color='';text($('alive'),'');Game.label('Sprint')}
+/* pictures race past and slow down onto the one you got */
+function spin(k){const l=Object.keys(ART),n=l.indexOf(k),N=12;reel.innerHTML=[...Array(N+1)].map((_,i)=>pic(l[(n+N-i)%3])).reverse().join('');toss.hidden=false;toss.className='spin';text(toss.children[1],'');
+ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;if(reel.animate&&!still)reel.animate([{transform:`translateY(-${N*40}px)`},{transform:'translateY(0)'}],{duration:1250,easing:'cubic-bezier(.16,.62,.3,1)'})}
 function line(q){const old=[...lines.children].find(e=>e.textContent===q);if(old)old.remove();const e=mk('<p></p>',lines);e.textContent=q;while(lines.children.length>2)lines.firstChild.remove();setTimeout(()=>e.remove(),4200)}
 const GOT={mucus:'You have mucus. It slows whoever it hits.',acid:'You have acid. It leaves a burning cloud.',scent:'You have scent. Hunters chase whoever you tag.'};
 const DIED={acid:'The acid got you',strand:'The web got you',cell:'You were eaten',tail:'It caught you',fork:'Wrong tunnel',bite:'You were bitten'};
 /* race.js tells a moment as kind, a, b. What a and b mean is written next to each line */
 function say(kind,a,b){if(a&&typeof a==='object'){b=a.name;a=a.kind||a.why||a.n||a.name}
  if(kind==='count'){clearTimeout(countT);text(count.firstChild,a>0?''+a:'Swim');text(count.lastChild,a>0?'Reach the egg first':'');count.className='on';if(!(a>0))countT=setTimeout(()=>count.className='',900);return}
+ if(kind==='spin')return spin(a);if(kind==='item'){reel.innerHTML=pic(a);toss.classList.remove('spin');if(toss.animate)toss.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'})}
  const who=typeof b==='string'&&b||'',by=who?', thanks to '+who:'',q={
   item:()=>GOT[a],incoming:()=>(who||thrower||'Someone')+' threw '+a+' at you',
   hit:()=>a==='acid'?'The acid burns. Get out of it.':'Mucus hit you. You are slow for a moment.',
@@ -148,7 +154,7 @@ function say(kind,a,b){if(a&&typeof a==='object'){b=a.name;a=a.kind||a.why||a.n|
 function hud(h){if(!race)return;const hunt=h.state==='hunt',egg=!!h.egg,mine=h.players.find(p=>p.you)||{s:0};
  hudBox.classList.toggle('hunt',hunt);hudBox.classList.toggle('eggs',egg);text($('alive'),hunt?'Hunting':(ORD[h.place]||h.place)+' of '+h.total);
  dots.forEach((e,i)=>{const p=h.players.find(p=>p.slot===i);e.hidden=!p||p.state==='gone';if(e.hidden)return;e.className=(p.state==='hunt'?'hunter':'')+(p.you?' you':'');e.style.color=CSSCOLORS[i];e.style.bottom=Math.min(1,Math.max(0,p.s/EGG))*100+'%'});
- const show=!!h.item&&!hunt;if(toss.hidden===show)toss.hidden=!show;if(show){text(toss.firstChild,'Throw '+h.item);toss.className=h.item}
+ const show=!!(h.item||h.spin)&&!hunt;if(toss.hidden===show)toss.hidden=!show;if(show){toss.setAttribute('aria-label',h.item?'Throw '+h.item:'Picking an item');text(toss.children[1],h.item?'Throw':'');toss.className=h.item||'spin';if(h.item&&!reel.firstChild)reel.innerHTML=pic(h.item)}
  const c=hunt?egg?h.gnaw||0:h.lunge||0:0;charge.firstChild.style.width=c*100+'%';hudBox.style.setProperty('--left',1-c);
  const T=$('tail'),warn=hunt||egg||h.state==='over'?'':h.behind<14?'Right behind you':h.tagged||mine.tagged?'They smell you':h.warn||'';T.style.color=warn&&warn!=='Hidden'?'#ff9d92':'';
  text(T,h.state==='over'?'':hunt?egg?'Tap to bite the leader':c>=1?'Bite a racer to swap places':'Catch your breath':egg?'':warn?warn:mine.s<95&&h.hp>.02?Game.S.fine?'Arrow keys to steer, Space to sprint, E to throw':'Push your thumb to steer, hold Sprint':'')}
