@@ -85,7 +85,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
  /* ---------- items ---------- */
  function target(){const e=eff(I);let f=null,b=null,fs=1e9,bs=-1e9;for(const o of list){if(o.you||!racing(o))continue;const q=score(o);if(q>=score(I)){if(q<fs){fs=q;f=o}}else if(q>bs){bs=q;b=o}}return f?{o:f,ahead:true}:b?{o:b,ahead:false}:null}
  function throwItem(){if(!live||!item||over||!(mode==='play'||mode==='egg')||deadT>=0||now-lastThrow<700)return false;const q=target();if(!q)return false;lastThrow=now;const o=q.o;let s=eff(o),x=o.x,y=o.y;
-  if(item==='mucus')s+=o.v*MU.flight;else if(item==='acid'){if(q.ahead)s+=AC.ahead;else{s=S.s-7;x=S.x;y=S.y}}
+  if(item==='mucus')s+=o.v*MU.flight;else if(item==='acid'){if(q.ahead)s+=AC.ahead;else{s=S.s-9;x=S.x;y=S.y}}
   s=Math.max(2,Math.min(STOP-.5,s));if(atEgg(o)&&!(item==='acid'&&!q.ahead)){x=EGGFIGHT.slots[o.slot];y=0}if(item==='acid'&&Math.abs(s-FORK)<8)s=FORK-9;send({t:'throw',to:o.id,s:+s.toFixed(2),x:+x.toFixed(2),y:+y.toFixed(2)});return true}
  function thrown(m){const by=P[m.id],to=P[m.to];if(!by||!ITEMS[m.kind])return;const[a,b,c]=spot(by);flights.push({kind:m.kind,by:m.id,to:m.to,s0:a,x0:b,y0:c,s:+m.s||0,x:+m.x||0,y:+m.y||0,t0:now,at:Math.min(m.at,now+2500),q:rnd(50)});
   if(m.id===me){item=null;wet(.7,700,.22)}else if(Math.abs(a-S.s)<50)wet(.35,600,.2);if(m.to===me&&(mode==='play'||mode==='egg')){say('incoming',m.kind,by.name);wet(.5,1500,.3)}}
@@ -105,7 +105,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
  /* move the swarm to where the camera is now */
  function flock(a,b){for(const q of S.sw){if(!q.on)continue;q.d=0;q.c=q.ar=null;q.s=S.s+rnd(a,b);const k=rnd(6.283),r=Math.sqrt(Math.random())*Rj(q.s)*.8;q.x=Math.cos(k)*r;q.y=Math.sin(k)*r;q.vx=q.vy=0}}
  const regrow=()=>{for(const o of S.H.cell)if(o.r0){o.r=o.r0;o.r0=0}};
- function reborn(m){dropCell(I);regrow();for(const o of S.H.cell)if(!o.pl&&Math.abs(o.s-m.s)<16)o.s=m.s-20;myCell=null;deadT=-1;mode='play';I.state='swim';I.drill=0;Object.assign(S,{st:'play',s:Math.min(m.s,STOP-3),x:m.x,y:m.y,tx:m.x,ty:m.y,v:22,hp:HUNTER.reborn,en:1,slow:0,inv:HUNTER.safe,drill:0,cause:'',flash:0});I.s=S.s;safeT=HUNTER.safe;safeHp=HUNTER.reborn;item=null;tagEnd=gooT=0;eyeT=9;eggHunt=false;$('look').hidden=false;$('drill').hidden=true;G.label('Sprint');flock(-14,66);S.fade=.75;chime();burst(50,...G.world(S.s,S.x,S.y),12,COL.SHARD,.1,0,0,-10,1.2);say('reborn')}
+ function reborn(m){dropCell(I);regrow();for(const o of S.H.cell)if(!o.pl&&Math.abs(o.s-m.s)<16)o.s=m.s-20;myCell=null;deadT=-1;mode='play';I.state='swim';I.drill=0;Object.assign(S,{st:'play',s:Math.min(m.s,STOP-3),x:m.x,y:m.y,tx:m.x,ty:m.y,v:32,hp:HUNTER.reborn,en:1,slow:0,inv:HUNTER.safe,drill:0,cause:'',flash:0});I.s=S.s;safeT=HUNTER.safe;safeHp=HUNTER.reborn;item=null;tagEnd=gooT=0;eyeT=9;eggHunt=false;$('look').hidden=false;$('drill').hidden=true;G.label('Sprint');flock(-14,66);S.fade=.75;chime();burst(50,...G.world(S.s,S.x,S.y),12,COL.SHARD,.1,0,0,-10,1.2);say('reborn')}
  function lunge(){if(!live||mode!=='hunt'||over)return false;if(eggHunt)return true;if(cool>0||lungeT>0||dig>0)return false;lungeT=HUNTER.lungeTime;cool=HUNTER.cooldown;bitten=null;S.shake=.25;wet(.9,420,.4);thump(.7);return true}
  function bite1(){if(gnawT<.45)return true;gnaw=Math.min(1,gnaw+1/HUNTER.eggTaps);wet(.35,700+gnaw*700,.1);if(gnaw>=1){gnaw=0;gnawT=0;send({t:'gnaw'});S.shake=.3}return true}
  function hunt(dt){const lead=front();if(!over&&lead&&atEgg(lead)&&!eggHunt){eggHunt=true;gnaw=0;S.st='egg';S.s=STOP;S.v=2;S.EX=EGGFIGHT.slots[lead.slot];$('drill').hidden=$('look').hidden=true;G.label('Bite');S.fade=.8;flock(-14,4);say('egg')}
@@ -113,13 +113,13 @@ export function startRace({link,players,me,seed,at,level,ui}){
   const now2=S.lunge;if(now2&&!held)lunge();held=now2;cool=Math.max(0,cool-dt);
   if(dig>0){dig-=dt;S.v=0;S.fade=Math.max(S.fade,clamp((HUNTER.burrow-dig)*3.2));if(dig<=0){surface();S.fade=1;cool=.4;say('back')}}
   else{const kv=.17*O.steer*dt;S.tx-=S.kx*kv;S.ty+=S.ky*kv;
-   if(lungeT>0){lungeT-=dt;hs-=HUNTER.lunge*dt;S.v=44;let hit=null,bd=HUNTER.range;if(!bitten)for(const o of list)if(!o.you&&racing(o)){const d=Math.hypot(o.ds-hs,o.dx-S.x,o.dy-S.y);if(d<bd){bd=d;hit=o}}
+   if(lungeT>0){lungeT-=dt;hs-=HUNTER.lunge*dt;S.v=62;let hit=null,bd=HUNTER.range;if(!bitten)for(const o of list)if(!o.you&&racing(o)){const d=Math.hypot(o.ds-hs,o.dx-S.x,o.dy-S.y);if(d<bd){bd=d;hit=o}}
     if(hit){bitten=hit.id;send({t:'bite',to:hit.id});lungeT=Math.min(lungeT,.12);S.shake=.6;thump(1);wet(1,500,.4);burst(34,...G.world(hit.ds,hit.dx,hit.dy),11,COL.RED,.14,0,0,6,1.1);say('landed','bite',hit.name)}}
    else{hs+=HUNTER.drift*dt;S.v=HUNTER.drift}
-   if(hs>FORK-10&&hs<FORK+10){const k=Math.min(1,dt*6),h=S.tx<0?-1:1;S.tx=mix(S.tx,h*5.6,k);S.ty=mix(S.ty,0,k)}
+   if(hs>FORK-10&&hs<FORK+10){const k=Math.min(1,dt*6),h=S.tx<0?-1:1;S.tx=mix(S.tx,h*7.5,k);S.ty=mix(S.ty,0,k)}
    hs=clamp(hs,4,STOP-10);
    /* nobody left to catch: dig in and come up ahead again */
-   let near=1e9;for(const o of list)if(!o.you&&racing(o)){const d=hs-o.ds;if(d>-2&&d<near)near=d}const ahead=lead?eff(lead)-hs:0;lonely=lungeT<=0&&lead&&(near>95||ahead>HUNTER.lost&&near>45)?lonely+dt:0;if(lonely>.35){dig=HUNTER.burrow;say('lost');burst(26,...G.world(hs,S.x,S.y),9,COL.RED,.16);wet(.7,300,.5)}}
+   let near=1e9;for(const o of list)if(!o.you&&racing(o)){const d=hs-o.ds;if(d>-2&&d<near)near=d}const ahead=lead?eff(lead)-hs:0;lonely=lungeT<=0&&lead&&(near>135||ahead>HUNTER.lost&&near>65)?lonely+dt:0;if(lonely>.35){dig=HUNTER.burrow;say('lost');burst(26,...G.world(hs,S.x,S.y),9,COL.RED,.16);wet(.7,300,.5)}}
   S.s=hs;c.s=hs;c.x=S.x;c.y=S.y-.9;c.r=dig>0?Math.max(.01,1.05*(1-(HUNTER.burrow-dig)*2.5)):1.05;c.m=0;if(lungeT>0)reachOut(c,dt*16);
   const eye0=hs+8.5+3*clamp(1.25-cam.aspect,0,.8);for(const o of S.H.cell)if(!o.pl){const a=eye0-o.s;if(a>-30&&a<40){if(!o.r0)o.r0=o.r;o.r=o.r0*clamp((Math.abs(a)-7)/8,.001)}}
   /* keep the swarm rushing at me */
@@ -160,14 +160,14 @@ export function startRace({link,players,me,seed,at,level,ui}){
 
  /* ---------- every step, after the game moved me ---------- */
  function step(dt){if(!live||mode==='done')return;now=link.now();t=(now-at)/1000;tick++;
-  if(mode==='ready'){const n=Math.ceil(-t);S.v=0;S.s=0;if(n<said&&n<=3&&n>0){said=n;say('count',n);thump(.9)}if(t>=0){mode='play';S.st='play';S.v=20;say('count',0);wet(1,900,.5);thump(1)}}
+  if(mode==='ready'){const n=Math.ceil(-t);S.v=0;S.s=0;if(n<said&&n<=3&&n>0){said=n;say('count',n);thump(.9)}if(t>=0){mode='play';S.st='play';S.v=30;say('count',0);wet(1,900,.5);thump(1)}}
   else if(mode==='play'){if(S.st==='egg'){mode='egg';I.drill=0;say('egg')}if(deadT<0&&S.s<tail()){died('tail')}}
   if(mode==='play'||mode==='egg'){if(deadT>=0){/* one more frame of play lets the game forget the follower, then the death scene */if(deadT>0&&S.st!=='dying'){S.st='dying';S.endT=0;S.cause=dead.why==='bite'?'cell':dead.why;$('drill').hidden=true}deadT+=dt;if(deadT>1.5)toHunt()}else swim(dt)}
   else if(mode==='hunt')hunt(dt);else if(mode==='end'&&(eggWait+=dt)>2.6)closeUp();
   const z=layer(S.s);if(z!==zone&&mode!=='ready'&&mode!=='win'){zone=z;say('layer',Z[z].n)}
   others(dt);things(dt);runBots(dt);
   if(mode==='ghost'){/* the room does not send me my own bot, so watch the leader */const l=front();if(l){if(Math.abs(l.ds-S.s)>60){S.s=l.ds-4;flock(-12,66);S.fade=.8}S.s=mix(S.s,l.ds-4,Math.min(1,dt*8));S.tx=l.dx;S.ty=l.dy;for(const q of S.sw)if(q.on&&!q.d)q.s+=20*dt}return}
-  if(!over){sendT-=dt;if(sendT<=0){sendT=Math.max(-.05,sendT)+1/RACE.stateHz;const h=mode==='hunt',f=h?(lungeT>0?4:0):(S.lunge&&S.v>27?1:0)|(S.hidden?2:0)|(now<tagEnd?8:0);if(mode!=='ready'&&!(h&&dig>0))send({t:'p',s:+S.s.toFixed(2),x:+S.x.toFixed(2),y:+S.y.toFixed(2),v:+(h?(lungeT>0?-HUNTER.lunge:dig>0?0:HUNTER.drift):S.v).toFixed(1),hp:+clamp(S.hp).toFixed(3),f})}
+  if(!over){sendT-=dt;if(sendT<=0){sendT=Math.max(-.05,sendT)+1/RACE.stateHz;const h=mode==='hunt',f=h?(lungeT>0?4:0):(S.lunge&&S.v>40?1:0)|(S.hidden?2:0)|(now<tagEnd?8:0);if(mode!=='ready'&&!(h&&dig>0))send({t:'p',s:+S.s.toFixed(2),x:+S.x.toFixed(2),y:+S.y.toFixed(2),v:+(h?(lungeT>0?-HUNTER.lunge:dig>0?0:HUNTER.drift):S.v).toFixed(1),hp:+clamp(S.hp).toFixed(3),f})}
    if(mode==='egg'&&deadT<0&&(drillT-=dt)<=0){drillT=.1;send({t:'drill',d:+clamp(S.drill).toFixed(3)})}}}
  const tail=()=>followAt(t);
  function swim(dt){if(safeT>0){safeT-=dt;S.hp=Math.max(S.hp,safeHp)}gooT=Math.max(0,gooT-dt);if(mode==='play'&&S.hp>0)S.hp=Math.min(1,S.hp+(RACE.heal||0)*dt);
@@ -176,7 +176,7 @@ export function startRace({link,players,me,seed,at,level,ui}){
   /* the game's own decay is .06 + .1 of the drilling: make it what the rules say */
   if(mode==='egg')S.drill=Math.max(0,S.drill+(.06-EGGFIGHT.decay+(.1-EGGFIGHT.decayGrow)*S.drill)*(S.drill>0?dt:0));
   if(eggWait>0&&mode==='egg'){S.drill=1;if((eggWait-=dt)<=0){send({t:'drill',d:1});eggWait=.5}}
-  if(!item&&mode==='play'&&now-lastTake>250)for(const c of T.caps)if(!(gone[c.id]>now)&&Math.abs(c.s-S.s)<2.6&&Math.hypot(c.s-S.s,c.x-S.x,c.y-S.y)<2.6){lastTake=now;pops(c);gone[c.id]=now+1200;send({t:'take',i:c.id});break}
+  if(!item&&mode==='play'&&now-lastTake>250)for(const c of T.caps)if(!(gone[c.id]>now)&&Math.abs(c.s-S.s)<3.4&&Math.hypot(c.s-S.s,c.x-S.x,c.y-S.y)<3.4){lastTake=now;pops(c);gone[c.id]=now+1200;send({t:'take',i:c.id});break}
   for(const c of clouds){const own=c.by===me&&now-c.t0<AC.safe*1000;if(own||now>c.end-300||Math.hypot(c.s-S.s,c.x-S.x,c.y-S.y)>AC.radius)continue;$('acid').o=1;if(S.inv>0||safeT>0)continue;burnBy=c.by;burnEnd=now+1500;
    if(mode==='egg'){S.drill=Math.max(0,S.drill-.05);S.inv=.9;S.flash=.5;wet(.5,2400,.2)}else{G.hurt(AC.burn*.5,'acid',S.slow);S.inv=Math.min(S.inv,.5)}if(now-burnSaid>2500)say('hit','acid');burnSaid=now}}
  function others(dt){const k=1-Math.exp(-14*dt),rt=now-120;for(const o of list){o.die+=dt;o.hit+=dt;if(o!==I||mode!=='hunt')o.bite+=dt;o.goo=Math.max(0,o.goo-dt);if(o.you||o.state==='gone')continue;sample(o,rt);const far=Math.abs(at4[0]-o.ds)>14;

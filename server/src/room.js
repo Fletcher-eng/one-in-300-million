@@ -103,7 +103,7 @@ export class Room{
    case'drill':if(swim&&rmNum(m.d))this.drill(p,rmClamp(m.d,0,1),now);return;
    case'gnaw':if(!swim)this.gnaw(p,now)}}
  /* how far a swimmer may be by now: it grows at top speed all the time, so messages that come late in one bunch still fit. Up to idle seconds can be saved */
- reach(p,now){const from=Math.max(p.limT,this.at),rate=p.s>1500?RM_RUSH:RM_FAST;if(now>from){p.lim=Math.min(p.lim+rate*(now-from)/1000,p.s+rate*RACE.idle+40);p.limT=now}return p.lim}
+ reach(p,now){const from=Math.max(p.limT,this.at),rate=p.s>START[6]-150?RM_RUSH:RM_FAST;if(now>from){p.lim=Math.min(p.lim+rate*(now-from)/1000,p.s+rate*RACE.idle+40);p.limT=now}return p.lim}
  spot(s,x,y){s=rmClamp(s,-60,EGG+20);const r=radius(s),d=Math.hypot(x,y),k=d>r?r/d:1;return{s:rmCut(s),x:rmCut(x*k),y:rmCut(y*k)}}
  move(p,m,now){if(![m.s,m.x,m.y,m.v,m.hp,m.f].every(rmNum))return;let s=m.s;
   if(p.state==='swim'){const lim=this.reach(p,now);if(s>lim){if(now-p.reborn<1500)return;s=lim}} /* just reborn: that was an old hunter position still on its way */
